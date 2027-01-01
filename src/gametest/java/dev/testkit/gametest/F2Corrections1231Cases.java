@@ -111,11 +111,10 @@ final class F2Corrections1231Cases {
         GrimAutoRoutesTests.writeRoute(ctx, List.of(path, node("PATH", s[s.length - 1])));
         BlockPos hidden = arenaBlock(ctx, s[1][0], s[1][1], s[1][2]);
         try {
-            // The server alone gets the block the client's prediction does not know.
-            ctx.runOnClient(mc -> {
-                var server = mc.getSingleplayerServer();
-                server.execute(() -> server.overworld().setBlock(hidden, Blocks.STONE.defaultBlockState(), 16));
-            });
+            // The server alone keeps the block: the client's copy is taken back out, so its prediction does not know it.
+            c.server().command("setblock " + at(hidden) + " minecraft:stone");
+            ctx.waitFor(mc -> mc.level.getBlockState(hidden).is(Blocks.STONE), 200);
+            ctx.runOnClient(mc -> mc.level.setBlock(hidden, Blocks.AIR.defaultBlockState(), 16));
             ctx.runOnClient(mc -> Latency.install(50));
             ctx.waitTicks(40);
             stop(ctx);
@@ -140,12 +139,17 @@ final class F2Corrections1231Cases {
         } finally {
             ctx.runOnClient(mc -> Latency.remove());
             stop(ctx);
+            c.server().command("setblock " + at(hidden) + " minecraft:air");
         }
     }
 
     private static BlockPos arenaBlock(ClientGameTestContext ctx, int x, int y, int z) {
         return ctx.computeOnClient(mc -> GrimAutoRoutesTests.real(ModUnderTest.staticCall(
                 "com.killer560.hub.autoroutes.RouteCoords$Frame", "current"), x, y, z));
+    }
+
+    private static String at(BlockPos p) {
+        return p.getX() + " " + p.getY() + " " + p.getZ();
     }
 
     private static boolean at(ClientGameTestContext ctx, int[] spot) {
@@ -186,7 +190,8 @@ final class F2Corrections1231Cases {
         Consumer<Packet<?>> before = PacketTrace.tap;
         AckHold hold = new AckHold(600);
         try {
-            GrimAutoRoutesTests.tpRel(ctx, 4.5, 6.5, 0f, 0f);
+            GrimAutoRoutesTests.tpRel(ctx, 4.5, 6.5, GrimAutoRoutesTests.relYawTo(4, 6, 5, 6),
+                    (float) Math.toDegrees(Math.atan2(1.62, 1.0)));
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             ctx.waitTicks(10);
             BlockPos floor = arenaBlock(ctx, 5, F - 1, 6);
