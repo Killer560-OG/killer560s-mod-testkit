@@ -269,7 +269,9 @@ final class HxIcePath1223Cases {
             for (int leg = 0; leg < LEGS; leg++) {
                 fishAt(c, STEPS);
                 c.hx().call("dungeon.tp", "x", start.x, "y", start.y, "z", start.z, "yaw", own == SameTick.Act.ATTACK ? 90f : 0f,
-                        "pitch", 40f + leg);
+                        // -use looks up: a held-camera click on a block waits a tick for its look (util/BeforeMove), which leaves a click
+                        // every third tick no tick for the hit.
+                        "pitch", own == SameTick.Act.USE_CLICK ? -20f - leg : 40f + leg);
                 c.waitUntil("standing at the start, the silverfish beside the cell", mc -> mc.player.onGround()
                         && mc.player.position().distanceTo(start) < 0.05 && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1e-6
                         && fish(mc) != null && Math.abs(fish(mc).getX() - (x + 0.5 + 0.4 * STEPS)) < 0.02, 200);

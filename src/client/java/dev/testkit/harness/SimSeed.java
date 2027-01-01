@@ -13,10 +13,16 @@ import java.util.concurrent.ThreadLocalRandom;
  * case), {@code off} = the mod rolls as it likes. A case not named rolls a new seed for each floor. A test that seeds
  * SimFloorGen's RNG itself is left alone until the next case. Each seeded floor is planned with the recency memory empty:
  * otherwise it would depend on the floors planned before it. km-scripts/simseed.py reads the lines.
+ *
+ * <p>The mod lays floors out like Hypixel's since SimRealFloor. A test that seeds the RNG itself keeps the layout its seeds were
+ * picked on, and {@code TESTKIT_SIMLAYOUT=old} (or {@code -Dtestkit.simlayout=old}) keeps it for every floor: for seeds recorded
+ * on a jar without SimRealFloor, and to compare such a jar with a newer one floor by floor.
  */
 public final class SimSeed {
     private static final String SPEC = System.getProperty("testkit.simseed", System.getenv().getOrDefault("TESTKIT_SIMSEED", ""));
     public static final boolean OFF = "off".equals(SPEC);
+    private static final boolean OLD_LAYOUT = "old".equals(System.getProperty("testkit.simlayout",
+            System.getenv().getOrDefault("TESTKIT_SIMLAYOUT", "")));
     private static final Map<String, long[]> REPLAY = parse(SPEC);
     private static String current = "";
     private static int gen;
@@ -75,6 +81,11 @@ public final class SimSeed {
 
     /** HEAD of SimFloorGen.planWith. */
     public static synchronized void beforePlan(java.util.Random rng) {
+        try {
+            Class.forName("com.killer560.hub.roomsim.SimFloorGen").getField("oldLayoutForTest").setBoolean(null, OLD_LAYOUT || pinned);
+        } catch (ReflectiveOperationException e) {
+            // a jar with the one layout
+        }
         if (OFF || pinned || !(rng instanceof Tracked tracked)) {
             return;
         }

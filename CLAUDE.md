@@ -295,3 +295,5 @@ never be described as one. The numbers transfer between anticheats; the verdict 
 - SIM FLOORS REPLAY (samefloor-1230): each floor a case plans is printed `[simfloor] case= seed= code=`; rerun it with
   `TESTKIT_SIMSEED=case=seed+seed` (`off` = the mod rolls). Recency memory is emptied before each seeded floor; a case
   that seeds SimFloorGen.RNG itself is left alone. Lanes and prove.py hand a red case its floor back by themselves.
+  Floors look like Hypixel's since SimRealFloor; `TESTKIT_SIMLAYOUT=old` lays out the old way (a seed from an older jar, or
+  a comparison with one), and a case that seeds the RNG itself always does.
