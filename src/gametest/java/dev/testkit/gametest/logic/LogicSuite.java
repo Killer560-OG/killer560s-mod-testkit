@@ -254,6 +254,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1223-logic-updater-file-checks", FileChecks1223Cases::updater);
         LogicCase.runOffClient(ctx, "1223-logic-picks-file", FileChecks1223Cases::picks);
         LogicCase.runOffClient(ctx, "1223-logic-web-address", FileChecks1223Cases::webAddress);
+        LogicCase.runOffClient(ctx, "1223-logic-updater-folder", FileChecks1223Cases::updaterFolder);
         // ---- end Auto Update
         // ---- settings that were not read are not saved over (mod auditdata-1223), client thread
         LogicCase.run(ctx, "1223-logic-config-held", HeldFiles1223Cases::config);
@@ -353,6 +354,7 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- aim bank player (mod aimbank-player-1127): Java player vs the Python reference, and the no-download fallback
         LogicCase.run(ctx, "1127-logic-aimbank-ref", AimBankCases::ref);
         LogicCase.runOffClient(ctx, "1127-logic-aimbank-fallback", AimBankCases::fallback);
+        LogicCase.runOffClient(ctx, "1231-logic-aimbank-download", AimBankDownload1231Cases::download);
         LogicCase.runOffClient(ctx, "1119-logic-translit", TranslitCases::translit);
         LogicCase.runOffClient(ctx, "1121-apmenu-logic-migrate", ApMenu1121Cases::migrate);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-instaclear", Autopilot1126Cases::instaClear);

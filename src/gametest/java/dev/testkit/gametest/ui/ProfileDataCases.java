@@ -44,7 +44,8 @@ import java.util.zip.ZipOutputStream;
  *       proves the values on disk and in effect, and exports it back once, so a later run on the first jar proves
  *       cheat settings survived a trip through a legit (or testing, or 26.2) jar.</li>
  * </ul>
- * The transfer folder is {@code <checkout>/build/profile-xfer}, outside the run directory the next run rebuilds.
+ * The transfer folder is {@code <checkout>/build/profile-xfer}, outside the run directory the next run rebuilds. Where no
+ * other jar ran from this checkout, 983 and 985 load the copies kept in {@code <checkout>/fixtures/profile-xfer}.
  */
 final class ProfileDataCases {
 
@@ -467,9 +468,7 @@ final class ProfileDataCases {
             return;
         }
         if (!Files.isDirectory(old)) {
-            // The old folder only exists after 983 ran on a pre-profiles-all jar from this checkout; without one there
-            // is nothing to load, which is a missing input, not a mod fault.
-            c.skipCase("no old-build profile at " + old + " - run 983 on a jar from before profiles-all first");
+            old = kept("old-profile");
         }
         String name = "tk-983-old-in";
         Restore restore = Restore.begin(c, "tk-983-orig");
@@ -568,9 +567,9 @@ final class ProfileDataCases {
         }
         c.note("this jar: " + own + "; zips from other jars: " + zips.stream().map(p -> p.getFileName().toString()).toList());
         if (zips.isEmpty()) {
-            // Another jar's 984 must have run from this checkout first; a fresh checkout has none to import.
-            c.skipCase("no profile from another jar in " + xferDir() + " - run 984 on another jar first");
+            zips.add(kept("26.3-cheat-origin.zip"));
         }
+        Files.createDirectories(xferDir());
         Restore restore = Restore.begin(c, "tk-985-orig");
         List<String> made = new ArrayList<>();
         try {
@@ -1045,6 +1044,11 @@ final class ProfileDataCases {
     static Path xferDir() {
         String checkout = System.getProperty("testkit.checkout");
         return Path.of(checkout == null ? "." : checkout).resolve("build").resolve("profile-xfer");
+    }
+
+    /** The checkout's own copy of a transfer folder entry, for a run no other jar went before. */
+    private static Path kept(String name) {
+        return xferDir().resolve("../../fixtures/profile-xfer").resolve(name).normalize();
     }
 
     /** {@code <minecraft>-<variant>[-testing]} of the running jar. */
