@@ -64,6 +64,9 @@ import static dev.testkit.gametest.hx.HxKit.*;
  *   <li>1228-hx-sellfull-full: no slot free with a zombie in sight sells at once (two free still waits).</li>
  *   <li>1228-hx-sellfull-room: it sells while there is still room for the next room's item secrets.</li>
  *   <li>1228-hx-sellfull-wait: a long wait (the Quiz's countdown) sells already at 10 free slots; a short one does not.</li>
+ *   <li>1231-hx-sellfull-enough: 26 stacks of the list and two slots free with three secrets left on the floor: only the stacks
+ *       those secrets need are sold, at least 40 ticks sooner than all 26 with the secrets left unknown, and a later step
+ *       sells again. A jar that always sells everything fails.</li>
  *   <li>1228-hx-sellfull-pace: its visit clicks at Auto Sell's Min wait, never the random slower ticks.</li>
  * </ul>
  * Sell at Run Start (mod sell-at-start-1227), Dungeons Autopilot really armed in a dungeon that has not started:
@@ -120,6 +123,7 @@ final class HxSellFull1223Cases {
         s.test("1228-hx-sellfull-room", HxSellFull1223Cases::room);
         s.test("1228-hx-sellfull-wait", HxSellFull1223Cases::quizWait);
         s.test("1228-hx-sellfull-pace", HxSellFull1223Cases::minPace);
+        s.test("1231-hx-sellfull-enough", HxSellFull1223Cases::enough);
         // Last: after the settings menu the same- cases' own clicks and keys no longer go in.
         s.test("1223-hx-sellfull-modmenu", HxSellFull1223Cases::modMenu);
     }
@@ -466,6 +470,76 @@ final class HxSellFull1223Cases {
             c.check(soldEvents(c) == 3, "want three stacks sold, got " + soldEvents(c));
         } finally {
             clean(c);
+        }
+    }
+
+    static void enough(Session c) {
+        if (!Mod.isCheat()) {
+            c.skipLegit("legit jar: Sell When Nearly Full is cheat-only (Dungeons Autopilot)");
+            return;
+        }
+        int[] was = pace(c);
+        try {
+            stage1228(c);
+            setPace(c, 2, 2);
+            fill(c, 26, 2);
+            int[] all = timedSale(c, 0, 0);
+            fill(c, 26, 2);
+            int[] some = timedSale(c, 50, 47);
+            int free = c.onClient(mc -> space(mc, "free"));
+            c.note("secrets left unknown: " + all[0] + " stack(s) in " + all[1] + " tick(s); three left: " + some[0] + " in "
+                    + some[1] + ", " + free + " slot(s) free");
+            c.check(all[0] == 26, "secrets left unknown: want all 26 stacks sold, got " + all[0]);
+            c.check(some[0] >= 5 && some[0] <= 10 && free >= 3 + 2, "three secrets left: want the 5 to 10 stacks they need sold, got "
+                    + some[0] + " with " + free + " free");
+            c.check(all[1] - some[1] >= 40, "the smaller sale saved only " + (all[1] - some[1]) + " tick(s)");
+            c.check(c.onClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu), "the Trades menu was left open");
+            // What it left is no stack the menu refused: full again, the next step sells again.
+            fill(c, 26 - some[0], 2);
+            int[] again = timedSale(c, 50, 47);
+            c.check(again[0] >= 5, "nearly full again with stacks it had left: sold " + again[0]);
+        } finally {
+            setPace(c, was[0], was[1]);
+            clean(c);
+        }
+    }
+
+    /** One step's sale with the score calculator reading this many secrets. @return {stacks the server sold, ticks the step was held}. */
+    private static int[] timedSale(Session c, int secrets, int found) {
+        int sales = count(c, "sales");
+        int sold = soldEvents(c);
+        c.check(c.onClient(mc -> {
+            score(secrets, found);
+            return (Boolean) Mod.staticCall(SELL, "holdsStep", mc, false);
+        }), "two free slots and a full list: the step was not held");
+        int ticks = 0;
+        while (count(c, "sales") == sales && ticks < SALE_TICKS) {
+            c.ctx().waitTick();
+            ticks++;
+        }
+        c.ctx().waitTicks(5);
+        return new int[]{soldEvents(c) - sold, ticks};
+    }
+
+    private static void score(int secrets, int found) {
+        try {
+            for (String kind : new String[]{"Inputs", "Result"}) {
+                Class<?> type = Class.forName("com.killer560.hub.scorecalc.ScoreCalculator$" + kind);
+                var parts = type.getRecordComponents();
+                Object[] args = new Object[parts.length];
+                Class<?>[] types = new Class<?>[parts.length];
+                for (int i = 0; i < parts.length; i++) {
+                    types[i] = parts[i].getType();
+                    String name = parts[i].getName();
+                    args[i] = name.equals("totalSecrets") ? secrets : name.equals("secretsFound") ? found
+                            : types[i] == String.class ? "F7" : java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(types[i], 1), 0);
+                }
+                var make = type.getDeclaredConstructor(types);
+                make.setAccessible(true);
+                Mod.setField("scorecalc.ScoreCalculatorFeature", "last" + kind, make.newInstance(args));
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("the score calculator's records changed: " + e);
         }
     }
 
