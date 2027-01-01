@@ -627,6 +627,13 @@ public class SimFloorShapeTests implements FabricClientGameTest {
 
     private static boolean carvable(String[] names, int[] roomOf, int[] rotationOf, int cell, int side) {
         int id = roomOf[cell];
+        // Duncan's third doorway has stairs to its sides, which the carve check cannot see. All 192 logged Duncans had a door on
+        // the same three sides, and on 74 of those floors the neighbor's capture had that doorway walled up too.
+        if (names[id].equals("Duncan")) {
+            int turn = (Integer) ModUnderTest.call(ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomCaptureRotation", "verdict",
+                    new Class<?>[]{String.class}, new Object[]{names[id]}), "degrees", new Class<?>[0], new Object[0]);
+            return Math.floorMod(side - (turn + rotationOf[cell]) / 90, 4) != 1;
+        }
         Object mask = ModUnderTest.staticCall(ROOM_DOORS, "carvable", new Class<?>[]{String.class}, new Object[]{names[id]});
         if (mask == null) {
             return false;
