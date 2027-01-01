@@ -4,6 +4,8 @@ import dev.testkit.gametest.Scenario;
 import dev.testkit.gametest.perf.PerfBench.Key;
 import dev.testkit.gametest.perf.PerfBench.Phase;
 import dev.testkit.gametest.perf.PerfBench.Switch;
+import dev.testkit.harness.Report;
+import dev.testkit.harness.SuiteVerdict;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -19,7 +21,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * 95-perf-features: what each of the mod's features costs, ranked (2026-10-15). About 45 minutes; only when named.
+ * 95-perf-features and 95-perf-alone-a..h: what each of the mod's features costs, ranked. About an hour in all, so the
+ * switches-alone pass is cut into eight cases that each fit a run.
  *
  * <p>In {@link PerfBench}'s fixed scene (sim F7, fixed window, render distance and camera path) it measures, with the
  * mod's {@code PerfProbe} on:
@@ -28,31 +31,57 @@ import java.util.TreeMap;
  *       <b>DEFAULTS</b> (the config a fresh install has, after the testkit's Quiet profile) and <b>ALL ON</b> (defaults
  *       plus every switch that does not act on the world or reach the OS/network, see {@link PerfBench#NEVER_ON}),
  *       alternated for {@code testkit.perf.rounds} (2) rounds of {@code testkit.perf.bigTicks} (1200) ticks;</li>
- *   <li>each bench-safe switch <b>alone</b> (all else off) for {@code testkit.perf.aloneTicks} (200) ticks, with a fresh
- *       OFF reference every ten switches; {@code -Dtestkit.perf.only=a,b} limits it to switches whose label contains one
- *       of those, {@code testkit.perf.aloneTicks=0} skips it;</li>
- *   <li>one ALL ON phase under JFR ({@code perf-allon.jfr}) for the mod's mixins, which the probe does not see.</li>
+ *   <li>(95-perf-alone-a..h, an eighth of them each) each bench-safe switch <b>alone</b> (all else off) for
+ *       {@code testkit.perf.aloneTicks} (200) ticks, with a fresh OFF reference every ten switches;
+ *       {@code -Dtestkit.perf.only=a,b} limits it to switches whose label contains one of those;</li>
+ *   <li>(95-perf-features) one ALL ON phase under JFR ({@code perf-allon.jfr}) for the mod's mixins, which the probe does not see.</li>
  * </ol>
- * Results: {@code perf-features.txt} (ranked tables) and {@code perf-features.tsv} in the report directory.
+ * Results: {@code perf-features.txt} / {@code .tsv}, and {@code perf-alone-<part>.txt} / {@code .tsv}, in the report directory.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class FeatureCostBenchTest implements FabricClientGameTest {
 
     private static final String NAME = "95-perf-features";
+    private static final String[] PARTS = {"95-perf-alone-a", "95-perf-alone-b", "95-perf-alone-c", "95-perf-alone-d",
+            "95-perf-alone-e", "95-perf-alone-f", "95-perf-alone-g", "95-perf-alone-h"};
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        String filter = System.getProperty("testkit.scenario", "");
-        if (filter.isBlank() || Scenario.skip(NAME)) {
+        if (System.getProperty("testkit.scenario", "").isBlank()) {
             return;
         }
+        for (int part = -1; part < PARTS.length; part++) {
+            String name = part < 0 ? NAME : PARTS[part];
+            if (Scenario.skip(name)) {
+                continue;
+            }
+            Report.caseStarted(name);
+            Throwable failed = null;
+            try {
+                bench(ctx, name, part);
+            } catch (Throwable t) {
+                failed = t;
+            }
+            System.out.println("[" + name + "] " + (failed == null ? "PASS" : "FAIL: " + failed));
+            Report.caseFinished(name, failed == null ? "PASS" : "FAIL", "n/a (singleplayer)",
+                    failed == null ? "PASS" : String.valueOf(failed.getMessage()), List.of(), List.of());
+            SuiteVerdict.finished(name);
+            if (failed != null) {
+                SuiteVerdict.failCase(name, failed);
+            }
+        }
+    }
+
+    /** {@code part} -1: the three configurations and the JFR. Else that eighth of the switches, each alone. */
+    private static void bench(ClientGameTestContext ctx, String name, int part) {
+        String file = part < 0 ? "perf-features" : name.substring(3);
         int big = Integer.getInteger("testkit.perf.bigTicks", 1200);
-        int small = Integer.getInteger("testkit.perf.aloneTicks", 200);
-        int rounds = Integer.getInteger("testkit.perf.rounds", 2);
+        int small = part < 0 ? 0 : Integer.getInteger("testkit.perf.aloneTicks", 200);
+        int rounds = part < 0 ? Integer.getInteger("testkit.perf.rounds", 2) : 0;
         String only = System.getProperty("testkit.perf.only", "");
         List<String> report = new ArrayList<>();
         List<String> tsv = new ArrayList<>();
-        if (!PerfBench.open(ctx, NAME, report)) {
+        if (!PerfBench.open(ctx, name, report)) {
             return;
         }
         Map<Switch, Boolean> defaults = new LinkedHashMap<>();
@@ -81,6 +110,10 @@ public class FeatureCostBenchTest implements FabricClientGameTest {
             long onByDefault = defaults.values().stream().filter(b -> b).count();
             report.add(all.size() + " switches; " + onByDefault + " on by default; " + never.size()
                     + " never switched on (automation/OS/network): " + never);
+            if (part >= 0) {
+                safe = safe.subList(safe.size() * part / PARTS.length, safe.size() * (part + 1) / PARTS.length);
+                report.add("alone part " + (part + 1) + " of " + PARTS.length + ": " + safe.size() + " switches");
+            }
             Map<Switch, Boolean> off = PerfBench.allOff(all);
             Map<Switch, Boolean> on = PerfBench.allOn(defaults);
 
@@ -107,10 +140,24 @@ public class FeatureCostBenchTest implements FabricClientGameTest {
                     }
                     Switch s = safe.get(i);
                     Phase p = phase(ctx, PerfBench.alone(all, s), s.label(), small, cal, report);
+                    if (p.frames() < small / 2) {
+                        throw new AssertionError("[" + name + "] " + s.label() + " alone recorded " + p.frames()
+                                + " frames for " + small + " ticks");
+                    }
+                    if (!noProbe && i == 0 && ref.keys().isEmpty() && p.keys().isEmpty()) {
+                        throw new AssertionError("[" + name + "] the probe saw no callback at all");
+                    }
                     aloneRows.add(aloneRow(s.label(), p, ref));
                 }
             }
 
+            if (part >= 0) {
+                if (small > 0 && aloneRows.size() != safe.size()) {
+                    throw new AssertionError("[" + name + "] measured " + aloneRows.size() + " of " + safe.size());
+                }
+                aloneTable(report, tsv, aloneRows);
+                return;
+            }
             if (!Boolean.getBoolean("testkit.bench.noJfr")) {
                 // -PperfJfrOff: record the OFF configuration instead (what a switched-off mod still does).
                 boolean jfrOff = Boolean.getBoolean("testkit.perf.jfrOff");
@@ -137,7 +184,7 @@ public class FeatureCostBenchTest implements FabricClientGameTest {
                         + ", render listeners=" + render + " with everything on - a probe hook did not apply");
             }
 
-            summarize(report, tsv, offs, defs, ons, aloneRows);
+            summarize(report, tsv, offs, defs, ons);
         } finally {
             try {
                 if (!defaults.isEmpty()) {
@@ -147,16 +194,16 @@ public class FeatureCostBenchTest implements FabricClientGameTest {
                 // restoring config must not mask the real failure
             }
             for (String line : report) {
-                System.out.println("[" + NAME + "] " + line);
+                System.out.println("[" + name + "] " + line);
             }
             try {
                 Path out = PerfBench.outDir();
                 Files.createDirectories(out);
-                Files.writeString(out.resolve("perf-features.txt"), String.join(System.lineSeparator(), report)
+                Files.writeString(out.resolve(file + ".txt"), String.join(System.lineSeparator(), report)
                         + System.lineSeparator());
-                Files.writeString(out.resolve("perf-features.tsv"), String.join("\n", tsv) + "\n");
+                Files.writeString(out.resolve(file + ".tsv"), String.join("\n", tsv) + "\n");
             } catch (Exception e) {
-                System.out.println("[" + NAME + "] could not write the report: " + e);
+                System.out.println("[" + name + "] could not write the report: " + e);
             }
             PerfBench.close(ctx); // after the report is on disk: a hung disconnect must not lose 45 minutes of numbers
         }
@@ -228,7 +275,7 @@ public class FeatureCostBenchTest implements FabricClientGameTest {
     }
 
     private static void summarize(List<String> report, List<String> tsv, List<Phase> offs, List<Phase> defs,
-                                  List<Phase> ons, List<String[]> alone) {
+                                  List<Phase> ons) {
         report.add("");
         report.add("== SUMMARY (mean of rounds; frame/tick in ms CPU, mod cost from the probe in us) ==");
         report.add(String.format(Locale.ROOT, "%-9s %8s %8s %8s | %8s %8s %8s | %9s %9s %10s | %9s %8s",
@@ -350,6 +397,9 @@ public class FeatureCostBenchTest implements FabricClientGameTest {
             report.add(String.format(Locale.ROOT, "%-70s %9.1f us/tick", k.key(), k.ns() / 1e3 / Math.max(1, on.ticks())));
         }
 
+    }
+
+    private static void aloneTable(List<String> report, List<String> tsv, List<String[]> alone) {
         if (!alone.isEmpty()) {
             alone.sort(Comparator.comparingDouble((String[] r) -> Double.parseDouble(r[1])).reversed());
             report.add("");
