@@ -22,6 +22,8 @@ import java.util.regex.Pattern;
  *   <li><b>96-ar-1231-item-gone</b>: it vanishes untaken (a teammate's): the route goes on at once.</li>
  *   <li><b>96-ar-1231-item-stays</b>: it never can be taken (no talisman): let go within {@value #STAYS_MAX} ticks, and on the
  *       next run of the route at once.</li>
+ *   <li><b>96-ar-1231-item-full</b>: nothing fits in his inventory (Mines and Pedestal on alpha, 12-31): let go in the same time, and
+ *       the line names the full inventory, not the reach.</li>
  * </ul>
  */
 final class SimArItemLetGo1231 {
@@ -85,6 +87,42 @@ final class SimArItemLetGo1231 {
             SimAutoRoutesTests.check(SimAutoRoutesTests.logHas(m2, "lies out of your pickup reach") && second >= 0 && second <= 8,
                     "#2 waited " + second + " tick(s) again for the item it had given up");
         });
+    }
+
+    static void full(ClientGameTestContext ctx) {
+        run(ctx, "full", () -> {
+            fill(ctx, true);
+            try {
+                long m = LogTap.mark();
+                land(ctx);
+                spawn(ctx, 0);
+                int first = goesOn(ctx);
+                int held = letGoAfter(m);
+                say(m, "full", "let go after " + held + " tick(s), went on after " + first);
+                SimAutoRoutesTests.check(!SimAutoRoutesTests.logHas(m, "item picked up by you"), "he took the item - the case proves nothing");
+                SimAutoRoutesTests.check(SimAutoRoutesTests.logHas(m, "cannot be picked up: the inventory is full"),
+                        "#2 did not say that the inventory is full");
+                SimAutoRoutesTests.check(held >= 0 && held <= WAIT_MAX && first >= 0 && first <= STAYS_MAX,
+                        "#2 let go after " + held + " tick(s) and went on after " + first);
+            } finally {
+                fill(ctx, false);
+            }
+        });
+    }
+
+    /** Sticks in every empty slot, or the same slots emptied again. */
+    private static void fill(ClientGameTestContext ctx, boolean in) {
+        ctx.runOnClient(mc -> mc.getSingleplayerServer().execute(() -> {
+            var inv = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0).getInventory();
+            for (int i = 0; i < 36; i++) {
+                if (in && inv.getItem(i).isEmpty()) {
+                    inv.setItem(i, new net.minecraft.world.item.ItemStack(Items.STICK));
+                } else if (!in && inv.getItem(i).is(Items.STICK)) {
+                    inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            }
+        }));
+        ctx.waitTicks(5);
     }
 
     private static void run(ClientGameTestContext ctx, String what, Runnable body) {

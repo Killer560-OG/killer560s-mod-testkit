@@ -239,10 +239,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "96-ar-1231-item-coming", "96-ar-1231-item-gone", "96-ar-1231-item-stays",
+            "96-ar-1231-item-coming", "96-ar-1231-item-gone", "96-ar-1231-item-stays", "96-ar-1231-item-full",
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "1225-ar-standeye-await",
+            "1231-ar-stall-await",
             // ap-roomtimes-1223: a secret bat out of the range an await counts holds none
             "1224-ar-await-batfar", "1230-ar-await-batseen",
             // ar-unsneak-node-1223: /ar add unsneak; a node in the middle of a route; his Chains and Pit routes with one at the end
@@ -402,6 +403,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1231-item-coming" -> SimArItemLetGo1231.coming(ctx);
                         case "96-ar-1231-item-gone" -> SimArItemLetGo1231.gone(ctx);
                         case "96-ar-1231-item-stays" -> SimArItemLetGo1231.stays(ctx);
+                        case "96-ar-1231-item-full" -> SimArItemLetGo1231.full(ctx);
                         case "96-ar-1225-heldpace" -> caseHeldPace(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);
@@ -517,9 +519,10 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1228-ar-item-full" -> ArMainServerCases.itemFull(ctx);
                         case "96-ar-1202-awaitfar" -> ArMainServerCases.awaitFar(ctx);
                         case "1203-ar-awaitletgo" -> ArMainServerCases.awaitLetGo(ctx);
-                        case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5);
+                        case "1205-ar-pit-chest-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5, 0);
                         case "1225-ar-essence-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 9}, true, 2);
-                        case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0);
+                        case "1225-ar-standeye-await" -> ArMainServerCases.secretAwait(ctx, new int[]{17, F + 5, 7}, false, 0, 0);
+                        case "1231-ar-stall-await" -> ArMainServerCases.secretAwait(ctx, new int[]{11, F, 6}, false, 5, 3000);
                         case "1224-ar-await-batfar" -> ArMainServerCases.awaitBatFar(ctx);
                         case "1230-ar-await-batseen" -> ArMainServerCases.awaitBatSeen(ctx);
                         case "1223-ar-unsneak-add" -> ArUnsneakCases.add(ctx);
@@ -11909,9 +11912,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
          * 12-25 runs left one behind in Slime, Atlas, Red Blue and Painting). {@code 1225-ar-standeye-await}: a chest already
          * there, 4.23 from his standing eye on #2 and 4.52 from the crouched one he lands with (his Chains of 12-25).
          *
+         * <p>{@code 1231-ar-stall-await} (Spikes on alpha, 12-31: the server sent nothing for 4.3 s from the landing and the await
+         * let go of a chest it had not sent yet): the late chest with the server standing still for 3 s as he lands.
+         *
          * @param late ticks from the landing on #2 to the secret's block; 0: there from the start
          */
-        static void secretAwait(ClientGameTestContext ctx, int[] at, boolean essence, int late) {
+        static void secretAwait(ClientGameTestContext ctx, int[] at, boolean essence, int late, long stallMs) {
             if (!dev.testkit.gametest.mod.Mod.isCheat()) {
                 caseSkip = "Auto Routes fires nodes only in a cheat build";
                 return;
@@ -11938,6 +11944,9 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 check(armChain(ctx), "the route did not start");
                 check(waitLanded(ctx, 14, 6, 60) != null, "#1 never warped him onto #2");
                 long m = LogTap.mark();
+                if (stallMs > 0) {
+                    ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(stallMs));
+                }
                 if (late > 0) {
                     ctx.waitTicks(late);
                 }
@@ -11947,7 +11956,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     setBlocks(ctx, Map.of(at, Blocks.CHEST.defaultBlockState()));
                 }
                 // The chest's screen opens on the test server and the route waits under it: close it as the player would.
-                for (int i = 0; i < 60 && !essence && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
+                for (int i = 0; i < 60 + stallMs / 50 && !essence && ctx.computeOnClient(mc -> mc.player.containerMenu == mc.player.inventoryMenu); i++) {
                     ctx.waitTick();
                 }
                 ctx.runOnClient(mc -> {
@@ -11962,6 +11971,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     }
                 }
                 String what = essence ? "essence" : "chest";
+                if (stallMs > 0) {
+                    long spike = dev.testkit.harness.LagSpike.releasedAt() - dev.testkit.harness.LagSpike.startedAt();
+                    println("stall " + spike + " ms, held " + dev.testkit.harness.LagSpike.held() + " packet(s)");
+                    check(spike >= stallMs - 100, "the server never stood still (" + spike + " ms) - the case proves nothing");
+                }
                 check(!logHas(m, "await let go"), "#2's await let go with a secret (" + what + ") in Secret Aura's reach");
                 check(logHas(m, "click sent: kind=" + what), "Secret Aura never clicked the " + what + " - the case proves nothing");
                 check(warped, "#2 never warped on after the " + what);
