@@ -22,7 +22,7 @@ import java.util.Map;
  *   <li>1231-sim-gapdoor-ttt: the door is on its way out before the game is over. On the base he stands through every reply and opens it
  *       after the game. Its detail has the tick X is reached, for the two jars to be compared.</li>
  *   <li>1231-sim-gapdoor-nokey: the key never comes before the game is over: no trip to the door in a wait.</li>
- *   <li>1231-sim-planahead-clear: K has a route and a mob stands in the room below it: the path to that mob is planned while the
+ *   <li>1231-sim-planahead-clear: K has a mob and a route, and another mob stands in the room below it: the path to that mob is planned while the
  *       route runs, so it is the one taken. On the base the path planned was to the room's tile and the trip searched again.</li>
  * </ul>
  */
@@ -100,7 +100,8 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         SimApDoorLeave1225Tests.clearOnEntry(ctx, false);
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> SimAcDoorFace1202Tests.buildPinned(mc,
-                new SimAcDoorFace1202Tests.Pin(name, drawn, behind, 0, null))));
+                ahead ? new SimAcDoorFace1202Tests.Pin(name, drawn, behind, 0, null)
+                        : new SimAcDoorFace1202Tests.Pin(name, drawn, "Tic Tac Toe", northward("Tic Tac Toe"), null))));
         ctx.waitFor(mc -> mc.level != null, 2400);
         Scenario.awaitSimBuild(ctx, before);
         ctx.waitTicks(80);
@@ -116,9 +117,12 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
         }
         ctx.waitTicks(20);
         SimAutoClearTests.Room x = null;
+        SimAutoClearTests.Room first = null;
         for (SimAutoClearTests.Room r : SimAutoClearTests.floor(ctx)) {
             if (r.name().equals(mobs)) {
                 x = r;
+            } else if (ahead && r.name().equals(ones.get(0))) {
+                first = r;   // its own clear comes first, so its route runs before the other room's clear
             } else if (r.mob()) {
                 ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM + "SimRoomState", "markCleared", new Class<?>[]{String.class},
                         new Object[]{r.name()}));
@@ -128,6 +132,9 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, behind}));
         ctx.waitTicks(40);
         int placed = x == null ? 0 : SimAutoClearTests.spawnIn(ctx, x, 1, false).size();
+        if (ahead) {
+            placed = Math.min(placed, first == null ? 0 : SimAutoClearTests.spawnIn(ctx, first, 1, false).size());
+        }
         if (doors != 1 || placed != 1) {
             bad.add("the premise failed: " + doors + " wither door(s) round " + behind + ", " + placed + " mob(s)");
             return "";
@@ -175,6 +182,19 @@ public class SimGapDoor1231Tests implements FabricClientGameTest {
             bad.add("he went to the door without a key");
         }
         return said;
+    }
+
+    /** The turn that puts the room's own doorway on its north side: a drawn room is built unturned, and no warp leads through a carved wall here. */
+    private static int northward(String room) {
+        Object mask = ModUnderTest.staticCall(SIM + "RoomDoors", "of", new Class<?>[]{String.class}, new Object[]{room});
+        for (int turn = 0; turn < 360; turn += 90) {
+            Object turned = ModUnderTest.staticCall(SIM + "RoomDoors", "rotate", new Class<?>[]{mask.getClass(), int.class},
+                    new Object[]{mask, turn});
+            if ((Boolean) ModUnderTest.call(turned, "has", new Class<?>[]{int.class, int.class}, new Object[]{0, 0})) {
+                return turn;
+            }
+        }
+        throw new IllegalStateException("no doorway of " + room);
     }
 
     private static String ahead(ClientGameTestContext ctx, String name, String routed, String mobs, List<String> bad) {
