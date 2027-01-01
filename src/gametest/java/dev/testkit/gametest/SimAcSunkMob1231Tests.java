@@ -170,19 +170,20 @@ public class SimAcSunkMob1231Tests implements FabricClientGameTest {
         if (chest == null) {
             return null;
         }
-        List<BlockPos> open = new ArrayList<>(List.of(chest.above()));
+        BlockPos found = chest;
+        List<BlockPos> open = new ArrayList<>(List.of(found.above()));
         for (int i = 0; i < open.size(); i++) {
             for (Direction d : Direction.values()) {
                 BlockPos q = open.get(i).relative(d);
-                if (!open.contains(q) && !q.equals(chest) && Math.abs(q.getX() - chest.getX()) <= 3
-                        && Math.abs(q.getZ() - chest.getZ()) <= 3 && Math.abs(q.getY() - chest.getY()) <= 2
+                if (!open.contains(q) && !q.equals(found) && Math.abs(q.getX() - found.getX()) <= 3
+                        && Math.abs(q.getZ() - found.getZ()) <= 3 && Math.abs(q.getY() - found.getY()) <= 2
                         && mc.level.getBlockState(q).isAir()) {
                     open.add(q);
                 }
             }
         }
         return open.stream().filter(q -> mc.level.getBlockState(q.above()).isAir() && !mc.level.getBlockState(q.below()).isAir()
-                && !q.below().equals(chest)).findFirst().orElse(null);
+                && !q.below().equals(found)).findFirst().orElse(null);
     }
 
     private static void loadout(ClientGameTestContext ctx, String... ids) {
