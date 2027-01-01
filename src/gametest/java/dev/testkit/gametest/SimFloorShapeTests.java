@@ -291,7 +291,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
                 if (id < 0 || (c % GRID) % 2 != 0 || (c / GRID) % 2 != 0 || id >= doorsOf.length) {
                     continue;
                 }
-                int[] anchor = anchorOf(roomOf, c, id);
+                int[] anchor = anchorOf(roomOf, id);
                 int[] flat = rotated(doorsOf[id], rotationOf[c]);
                 for (int k = 0; k + 3 < flat.length; k += 4) {
                     int[] cellXz = doorCell(anchor[0], anchor[1], flat[k + 2], flat[k + 3],
@@ -578,17 +578,15 @@ public class SimFloorShapeTests implements FabricClientGameTest {
         };
     }
 
-    /** The top-left ROOM cell of the placement a grid cell belongs to. */
-    private static int[] anchorOf(int[] roomOf, int cell, int id) {
-        int gx = cell % GRID;
-        int gz = cell / GRID;
-        int minX = gx;
-        int minZ = gz;
-        while (minX - 2 >= 0 && roomOf[gz * GRID + (minX - 2)] == id) {
-            minX -= 2;
-        }
-        while (minZ - 2 >= 0 && roomOf[(minZ - 2) * GRID + gx] == id) {
-            minZ -= 2;
+    /** The top-left ROOM cell of a placement's box: for an L that can be the cell it leaves out, so every cell of it is read. */
+    private static int[] anchorOf(int[] roomOf, int id) {
+        int minX = GRID;
+        int minZ = GRID;
+        for (int c = 0; c < GRID * GRID; c++) {
+            if (roomOf[c] == id) {
+                minX = Math.min(minX, c % GRID);
+                minZ = Math.min(minZ, c / GRID);
+            }
         }
         return new int[]{minX / 2, minZ / 2};
     }
@@ -633,7 +631,7 @@ public class SimFloorShapeTests implements FabricClientGameTest {
         if (mask == null) {
             return false;
         }
-        int[] anchor = anchorOf(roomOf, cell, id);
+        int[] anchor = anchorOf(roomOf, id);
         int[] flat = rotated(flatten(mask), rotationOf[cell]);
         for (int k = 0; k + 3 < flat.length; k += 4) {
             int[] at = doorCell(anchor[0], anchor[1], flat[k + 2], flat[k + 3], flat[k], flat[k + 1]);

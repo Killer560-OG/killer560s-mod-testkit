@@ -77,13 +77,15 @@ public class SimDesignerFloorTests implements FabricClientGameTest {
                 return;
             }
             int[] size = DesignerKit.FLOOR_SIZES[idx];
+            // On Hypixel a cell of the sixth column holds a puzzle or nothing on Floors 4 to 6.
+            int full = idx >= 4 && idx <= 6 ? 5 : size[0];
             Object after = DesignerKit.generated(ctx);
             if (after == null) {
                 check(false, now + ": the floor button took the generated floor off instead of regenerating it");
                 continue;
             }
             String code = DesignerKit.code(ctx, after);
-            String rect = DesignerKit.rectangleProblem(DesignerKit.cellRoom(ctx, after), size[0], size[1]);
+            String rect = DesignerKit.rectangleProblem(DesignerKit.cellRoom(ctx, after), size[0], size[1], full);
             println(String.format("click %d -> %s (%dx%d): regenerated %s, %s", clicks, now, size[0], size[1],
                     !code.equals(before), rect == null ? "fills its rectangle exactly" : rect));
             check(!code.equals(before), now + ": the floor button did not regenerate - the grid still holds the "
@@ -100,7 +102,7 @@ public class SimDesignerFloorTests implements FabricClientGameTest {
                 check(false, now + ": Generate put no plan on the grid");
                 continue;
             }
-            String freshRect = DesignerKit.rectangleProblem(DesignerKit.cellRoom(ctx, fresh), size[0], size[1]);
+            String freshRect = DesignerKit.rectangleProblem(DesignerKit.cellRoom(ctx, fresh), size[0], size[1], full);
             println("  Generate at " + now + ": " + (freshRect == null ? "fills its rectangle exactly" : freshRect)
                     + " - status '" + DesignerKit.field(ctx, "status") + "'");
             check(freshRect == null, now + " after Generate: " + freshRect);
