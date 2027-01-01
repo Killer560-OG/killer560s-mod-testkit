@@ -15156,6 +15156,18 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         private static void raceFlight(ClientGameTestContext ctx, boolean pair) {
             String tag = "ewplan-race " + (pair ? "pair" : "node");
             stopRoute(ctx);
+            java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+            // Held from before the route loads, so the load-time repair cannot plan the pair again ahead of the flight.
+            ctx.runOnClient(mc -> {
+                Runnable busy = () -> {
+                    try {
+                        gate.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                };
+                ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class}, new Object[]{busy});
+            });
             setBlocks(ctx, wallAt30(Blocks.STONE));
             if (pair) {
                 writeTwoHopPair(ctx);
@@ -15165,20 +15177,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             forgetRunMemory(ctx);
             tpRel(ctx, OX + 0.5, OZ + 3.5, 0f, 0f);
             ctx.waitTicks(10);
-            java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
             long m = LogTap.mark();
             startSampling(ctx);
             try {
                 ctx.runOnClient(mc -> {
                     dev.testkit.harness.Latency.install(300);
-                    Runnable busy = () -> {
-                        try {
-                            gate.await(20, java.util.concurrent.TimeUnit.SECONDS);
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                        }
-                    };
-                    ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class}, new Object[]{busy});
                 });
                 tpRel(ctx, OX + 0.5, OZ + 0.5, 0f, 0f);
                 check(waitFor(ctx, 100, () -> logHas(m, "planning the rest of node #1's")), tag
