@@ -106,7 +106,7 @@ public class UiSuite implements FabricClientGameTest {
             "399-ui-hud-editor-resize", "399-ui-hud-editor-snap",
             "399-ui-stat-bars-vitality-xp", "407-ui-stat-bars-layout", "401-ui-scoreboard-editor",
             "1104-ui-mining-pulled-jar", "1104-ui-mining-pulled-menu", "1104-ui-mining-pulled-tabs",
-            "1224-ui-light-gold-text", "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1216-ui-cardreset-backup", "1223-ui-cardreset-others", "1223-ui-cardreset-alerts", "1223-ui-cardreset-profile", "1223-ui-cardreset-remigrate", "1229-ui-cardreset-shared", "1211-ui-cardreset-crash", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
+            "1224-ui-light-gold-text", "1118-ui-sounddisabler-tab", "1118-ui-sounddisabler-screen", "1104-ui-mining-pulled-profit", "1104-ui-mining-chmap", "1105-ui-chmap-tab", "1104-ui-themematch-pixels", "1104-ui-themematch-audit", "1108-ui-lightcontrast", "1108-ui-salvage-highlight", "1113-ui-accadvisor", "1213-ui-accadv-soulbound", "1214-ui-accadv-layout", "1114-ui-accadv-drag", "1114-ui-accadv-mode", "1114-ui-accadv-copy", "1115-ui-bugcmd", "1124-ui-gardencopper", "1124-ui-gaps-rows", "1210-ui-dupclass-one-tab", "1211-ui-cardreset", "1211-ui-cardreset-menu", "1216-ui-cardreset-backup", "1223-ui-cardreset-others", "1223-ui-cardreset-alerts", "1223-ui-cardreset-profile", "1223-ui-cardreset-remigrate", "1229-ui-cardreset-shared", "1122-ui-bugreport-menu", "1122-ui-bugreport-parts", "1205-ui-bugreport-content", "1210-ui-bugreport-private", "1122-ui-bugreport-text", "1122-ui-bugreport-bg", "1118-ui-ttt-walkout-gone", "412-ui-no-new-tab", "413-ui-testing-variant",
             "1126-ui-testjar-no-mining-foraging", "1213-ui-antimacro-held", "1213-ui-wproutes-held", "1223-ui-spotcards", "1223-ui-spotcards-migrate", "1223-ui-spotcards-restart", "1213-ui-aura-delay-slider", "1230-ui-secretaura-delay50", "1126-ui-craftcost", "1126-ui-craftcost-real", "1126-ui-screenshot-edit", "1211-ui-tradetotal", "1216-ui-tradetotal-gridcoins", "1216-ui-lowball-traderating", "1216-ui-lowball-calc", "1216-ui-tradelog", "1222-ui-tradelog-flip", "1216-ui-lowball-partner", "1119-ui-chestvalue", "1125-ui-chestvalue-scroll", "1125-ui-chestvalue-minion", "1212-ui-valuehover", "1213-ui-tooltipstyle", "1108-ui-itemquality", "1108-ui-chestclick", "1108-ui-icedmobs", "1213-ui-iced-over-esp", "1108-ui-roomname",
             "1213-ui-screenshot-editor-cover", "1213-ui-screenshot-delete",
             "425-ui-bazaar-icons", "427-ui-pack-disabler-models",
@@ -319,7 +319,7 @@ public class UiSuite implements FabricClientGameTest {
             "517-ui-menu-queue-masters", "518-ui-menu-independent-masters",
             "519-ui-home-cleanup", "525-ui-menu-every-master", "526-ui-ban-report-text", "1214-ui-streamsafe-onlycertain", "1214-ui-hide-dependents", "1215-ui-hide-dependents-audit", "1222-ui-dependents-labels", "1208-ui-tab-spacing", "1209-ui-row-spacing", "1210-ui-multimode-blocks",
             "527-ui-thorn-triggerbot-fold", "528-ui-split-counting-legit", "529-ui-sidebar-scroll-spy",
-            "530-ui-menu-real-switch", "1215-ui-tab-name-header", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
+            "530-ui-menu-real-switch", "1215-ui-tab-name-header", "1224-ui-light-textbox", "539-ui-chat-history-switch", "540-ui-cape-switch", "1209-ui-off-banner", "1215-ui-off-banner-live",
             "1210-ui-profit-no-off-banner", "1210-ui-profile-keeps-marks",
             "1223-ui-reinv-delay-row", "1223-ui-reinv-delay-carry", "1223-ui-always-hides"};
     /** Predictive Rooms inside the Dungeon Map tab (mod todo-predict-ui-1018, {@link PredictInMapCases}). Own block for merges. */
@@ -1071,6 +1071,7 @@ public class UiSuite implements FabricClientGameTest {
                     // ---- a feature that can be off has a real switch; Chat History's switch (mod realswitch-1102) ----
                     UiCase.run(ctx, "530-ui-menu-real-switch", RealSwitchCases::everyRealSwitch);
                     UiCase.run(ctx, "1215-ui-tab-name-header", TabNameHeaderCases::noNameHeader);
+                    UiCase.run(ctx, "1224-ui-light-textbox", LightTextBox1224Cases::boxes);
                     UiCase.run(ctx, "539-ui-chat-history-switch", RealSwitchCases::chatHistory);
                     UiCase.run(ctx, "540-ui-cape-switch", RealSwitchCases::capeSwitch);
                     UiCase.run(ctx, "1209-ui-off-banner", OffBannerCases::offBanner);
