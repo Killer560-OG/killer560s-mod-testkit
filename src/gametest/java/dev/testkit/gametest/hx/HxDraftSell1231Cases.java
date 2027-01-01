@@ -92,9 +92,12 @@ final class HxDraftSell1231Cases {
         c.check(dev.testkit.gametest.Scenario.ensureRoomDatabase(c.ctx()) > 0, "no saved room database to copy in");
         HxSellFull1223Cases.newRun(c);
         HxSellFull1223Cases.fill(c, listed, 0);
+        // Vanilla answers /gfs "unknown command", which stops the mod's /gfs for the connection.
+        c.hx().stub(null, "gfs");
         c.onClient(mc -> {
             Mod.set(AS, "setSellWhenFull", sell);
             mc.player.getInventory().setSelectedSlot(4);
+            Mod.setField("util.SackCommands", "dead", false);
             return null;
         });
     }
