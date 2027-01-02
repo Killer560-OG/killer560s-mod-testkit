@@ -52,6 +52,7 @@ final class LuckSaves1223Cases {
             free.countDown();
             kill.join(10_000);
             other.join(10_000);
+            settle(); // that kill's save may not have run yet: it would take the first kills below into a save of its own
 
             CountDownLatch writer = new CountDownLatch(1);
             submit(() -> await(writer));
