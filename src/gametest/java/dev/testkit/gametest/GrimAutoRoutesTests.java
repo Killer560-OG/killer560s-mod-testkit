@@ -368,6 +368,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-trapout-same-again", c -> caseTrapExit(c, null, true, true));
             // apfix-1123: Auto Secret's warp onto a path-less route's walk-gap node, his own actions in the trip's ticks.
             s.test("62-argrim-1123-walkgap", c -> caseWalkGapWarp(c, null, false));
+            // A warp already sent from the predicted landing when the one before it lands a block beside it, and a breaker
+            // block the server puts back in a path warp's line: each with his own action in the recovery's ticks.
+            s.test("62-argrim-1231-offspot", c -> caseOffSpot(c, null, false));
+            s.test("62-argrim-1231-offspot-same-use", c -> caseOffSpot(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+            s.test("62-argrim-1231-offspot-same-click", c -> caseOffSpot(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.test("62-argrim-1231-offspot-same-attack", c -> caseOffSpot(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1231-offspot-same-swap", c -> caseOffSpot(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1231-offspot-same-tp", c -> caseOffSpot(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.test("62-argrim-1231-offspot-same-again", c -> caseOffSpot(c, null, true));
+            s.test("62-argrim-1231-putback", c -> casePutBack(c, null, false));
+            s.test("62-argrim-1231-putback-same-use", c -> casePutBack(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
+            s.test("62-argrim-1231-putback-same-click", c -> casePutBack(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+            s.test("62-argrim-1231-putback-same-attack", c -> casePutBack(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
+            s.test("62-argrim-1231-putback-same-swap", c -> casePutBack(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
+            s.test("62-argrim-1231-putback-same-tp", c -> casePutBack(c, dev.testkit.gametest.SameTick.Act.TP, false));
+            s.test("62-argrim-1231-putback-same-again", c -> casePutBack(c, null, true));
             // A refused etherwarp of a node with no recorded landing goes again; his own actions in
             // the resend's tick, and a second refusal so it goes a third time.
             s.test("62-argrim-1129-refusednl", c -> caseRefusedNoLanding(c, null, false));
@@ -4540,6 +4556,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             t.allow(8);
             return t;
         });
+    }
+
+    /** {@link #startsDig} and the one swing behind it, which is the dig's and not his click in the air. */
+    private static java.util.function.Predicate<net.minecraft.network.protocol.Packet<?>> digAndItsSwing() {
+        net.minecraft.network.protocol.Packet<?>[] swing = new net.minecraft.network.protocol.Packet<?>[1];
+        boolean[] due = {false};
+        return p -> {
+            if (startsDig(p)) {
+                due[0] = true;
+                return true;
+            }
+            String name = p.getClass().getSimpleName();
+            if (due[0] && (name.contains("Punch") || name.contains("Swing"))) {
+                due[0] = false;
+                swing[0] = p;
+            }
+            return p == swing[0];
+        };
     }
 
     private static boolean startsDig(net.minecraft.network.protocol.Packet<?> p) {
@@ -8743,6 +8777,172 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
         c.note("zero ping chain: " + notes);
         noteFlags(c, all);
+    }
+
+    /** His own action for a stuck-warp case, armed by {@code from} in the log and aimed at {@code feature}'s packets. */
+    private static dev.testkit.gametest.SameTick stuckAct(ClientGameTestContext ctx, dev.testkit.gametest.SameTick.Act act, long m,
+                                                          String from, java.util.function.Predicate<net.minecraft.network.protocol.Packet<?>> feature) {
+        if (act == null) {
+            return null;
+        }
+        return ctx.computeOnClient(mc -> {
+            dev.testkit.gametest.SameTick t = dev.testkit.gametest.SameTick.start(act, 1, feature, 5, 6).armedBy(() -> logHas(m, from));
+            t.allow(act == dev.testkit.gametest.SameTick.Act.USE_CLICK ? 1 : act == dev.testkit.gametest.SameTick.Act.ATTACK ? 2 : 6);
+            t.digAnywhereWhen(() -> true);
+            return t;
+        });
+    }
+
+    /** His left click while a route warps him is the route's skip click, never sent; a warp waits while his container is open. */
+    private static void judgeStuck(Session c, dev.testkit.gametest.SameTick st, dev.testkit.gametest.SameTick.Act act, String label, long m) {
+        boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        check(!attack || logHas(m, "Left click while the route was warping you") || logHas(m, "your left click taken from vanilla"),
+                label + ": the route never took his click (" + st.report() + ")");
+        dev.testkit.gametest.SameTick.judge(c, st, label, attack ? dev.testkit.gametest.SameTick.Expect.HELD
+                : act == dev.testkit.gametest.SameTick.Act.TP ? dev.testkit.gametest.SameTick.Expect.ACTED
+                : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK && label.startsWith("offspot")
+                ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.MET);
+    }
+
+    /**
+     * 62-argrim-1231-offspot*: Lots Of Floors on Hypixel, 12-31. The 1st warp lands one block beside its predicted spot after
+     * the 2nd went out from the prediction; from where he is that look meets a pillar and the server gives no teleport. The
+     * 2nd must be aimed again from there and land within 2 s. {@code again}: the first resend is refused too.
+     */
+    private static void caseOffSpot(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "offspot" + (act == null ? "" : " " + act) + (again ? " again" : "");
+        resetRoutes(ctx);
+        arena(ctx, false);
+        Map<int[], String> pillar = new LinkedHashMap<>();
+        Map<int[], String> clear = new LinkedHashMap<>();
+        for (int y = F; y <= F + 3; y++) {
+            pillar.put(new int[]{11, y, 10}, "minecraft:stone");
+            clear.put(new int[]{11, y, 10}, "minecraft:air");
+        }
+        setBlocks(ctx, pillar);
+        writeRoute(ctx, List.of(ew(6, 14, 10, 14, true), ew(10, 14, 10, 8, false)));
+        c.hx().call("dungeon.reset");
+        ctx.runOnClient(mc -> dev.testkit.harness.Latency.install(150));
+        ctx.waitTicks(40);
+        int[] shift = ctx.computeOnClient(mc -> {
+            Object frame = ModUnderTest.staticCall(FRAME, "current");
+            BlockPos d = real(frame, 11, F, 14).subtract(real(frame, 10, F, 14));
+            return new int[]{d.getX(), d.getZ()};
+        });
+        JsonObject arg = new JsonObject();
+        arg.addProperty("nth", 2); // his own warp onto the start node is the first
+        arg.addProperty("x", shift[0]);
+        arg.addProperty("z", shift[1]);
+        c.hx().call("dungeon.warpShift", arg);
+        if (again) {
+            JsonObject refuse = new JsonObject();
+            refuse.addProperty("refuse", "4");
+            c.hx().call("dungeon.answers", refuse);
+        }
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        dev.testkit.gametest.SameTick st = stuckAct(ctx, act, m, "off the predicted spot",
+                p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket);
+        try {
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 18.5, 6, 14);
+            boolean off = waitFor(ctx, 60, () -> logHas(m, "(1.00 off the prediction"));
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            }
+            boolean landed = waitFor(ctx, 40, () -> Math.floor(relPos(ctx).x) == 10 && Math.floor(relPos(ctx).z) == 8);
+            Vec3 at = relPos(ctx);
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace(label, s);
+            LogTap.since(m).stream().filter(l -> l.contains("Etherwarp") || l.contains("Zero Ping Chain")).forEach(l -> println(label + ": " + l));
+            int misses = delta(before, "etherwarpMisses") + delta(before, "warpsRefused");
+            c.note(label + ": landed off the prediction " + off + ", server refused " + misses + ", on the last tile within 40 ticks "
+                    + landed + ", at " + at);
+            check(off, label + ": premise: the first warp never landed a block off its prediction");
+            check(misses >= (again ? 2 : 1), label + ": premise: the server refused " + misses + " warp(s)");
+            check(landed, label + ": he still stood at " + at + " 40 ticks after the landing beside the predicted spot");
+            if (st != null) {
+                judgeStuck(c, st, act, label, m);
+            }
+            noteFlags(c, s);
+        } finally {
+            c.hx().call("dungeon.warpShift", new JsonObject());
+            c.hx().call("dungeon.reset");
+            ctx.runOnClient(mc -> {
+                dev.testkit.harness.Latency.remove();
+                if (st != null) {
+                    st.close();
+                }
+            });
+            setBlocks(ctx, clear);
+            resetRoutes(ctx);
+        }
+    }
+
+    /**
+     * 62-argrim-1231-putback*: Spider on Hypixel, 12-31. The server puts the breaker node's block back after the node is done
+     * and the path's 2nd warp goes through it: it must be dug again and the warp land within 3 s. {@code again}: put back twice.
+     */
+    private static void casePutBack(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
+        ClientGameTestContext ctx = c.ctx();
+        String label = "putback" + (act == null ? "" : " " + act) + (again ? " again" : "");
+        resetRoutes(ctx);
+        arena(ctx, false);
+        setBlocks(ctx, Map.of(new int[]{8, F, 11}, "minecraft:stone"));
+        JsonObject br = node("DUNGEON_BREAKER", 6, 14, 180f, 30f);
+        JsonArray blocks = new JsonArray();
+        blocks.add("8 " + F + " 11");
+        br.add("blocks", blocks);
+        br.addProperty("start", true);
+        writeRoute(ctx, List.of(br, pathSource(new int[][]{{6, 14}, {8, 14}}, 0, new int[]{8, 8}, 2, false), node("PATH", 8, 8, 0f, 0f)));
+        c.hx().call("dungeon.reset");
+        BlockPos wall = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 8, F, 11));
+        JsonObject arg = new JsonObject();
+        arg.addProperty("x", wall.getX());
+        arg.addProperty("y", wall.getY());
+        arg.addProperty("z", wall.getZ());
+        arg.addProperty("times", again ? 2 : 1);
+        c.hx().call("dungeon.breakRefuse", arg);
+        JsonObject before = stats();
+        long m = LogTap.mark();
+        dev.testkit.gametest.SameTick st = stuckAct(ctx, act, m, "waiting for the breaker block", act == dev.testkit.gametest.SameTick.Act.ATTACK
+                ? digAndItsSwing() : GrimAutoRoutesTests::startsDig);
+        try {
+            startSampling(ctx);
+            warpOnto(ctx, 6.5, 18.5, 6, 14);
+            boolean waited = waitFor(ctx, 60, () -> logHas(m, "waiting for the breaker block"));
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+            }
+            boolean landed = waitFor(ctx, 60, () -> Math.floor(relPos(ctx).x) == 8 && Math.floor(relPos(ctx).z) == 8);
+            Vec3 at = relPos(ctx);
+            ctx.waitTicks(5);
+            List<Sample> s = stopSampling(ctx);
+            printTrace(label, s);
+            LogTap.since(m).stream().filter(l -> l.contains("Breaker") || l.contains("Path hop") || l.contains("Etherwarp"))
+                    .forEach(l -> println(label + ": " + l));
+            int refused = delta(before, "breaksRefused");
+            int broke = delta(before, "dungeonBreaks");
+            c.note(label + ": digs put back " + refused + ", broken " + broke + ", the warp waited on it " + waited + ", landed within 60 ticks "
+                    + landed + ", at " + at);
+            check(refused == (again ? 2 : 1), label + ": premise: the server put the block back " + refused + " time(s)");
+            check(waited, label + ": premise: the path warp never waited on the block");
+            check(broke == 2, label + ": the block was broken " + broke + " time(s), expected twice (the node's dig, then again once it was back)");
+            check(landed, label + ": he still stood at " + at + " 60 ticks after the block came back");
+            if (st != null) {
+                judgeStuck(c, st, act, label, m);
+            }
+            noteFlags(c, s);
+        } finally {
+            c.hx().call("dungeon.breakRefuse", new JsonObject());
+            if (st != null) {
+                ctx.runOnClient(mc -> st.close());
+            }
+            setBlocks(ctx, Map.of(new int[]{8, F, 11}, "minecraft:air"));
+            resetRoutes(ctx);
+        }
     }
 
     /** One saved hop of a hand-written path, (fx,fz) -> (tx,tz) on the arena floor, in RouteStore's hop format. */

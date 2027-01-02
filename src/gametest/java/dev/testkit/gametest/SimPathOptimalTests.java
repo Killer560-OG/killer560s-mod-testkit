@@ -2031,6 +2031,8 @@ public class SimPathOptimalTests implements FabricClientGameTest {
     }
 
     private static int savedHops(ClientGameTestContext ctx, String roomName) {
+        // The route file is written on the writer thread, after the plan is logged.
+        ModUnderTest.staticCall("com.killer560.hub.shared.SharedWriter", "drain", new Class<?>[]{long.class}, new Object[]{8000L});
         return ctx.computeOnClient(mc -> {
             try {
                 Path file = (Path) ModUnderTest.staticCall(STORE, "routesFile");

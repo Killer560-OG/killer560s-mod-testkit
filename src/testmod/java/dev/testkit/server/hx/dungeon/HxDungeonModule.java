@@ -96,6 +96,16 @@ public final class HxDungeonModule implements HxModule {
                             args.get("y").getAsDouble(), args.get("z").getAsDouble()) : null);
             return null;
         });
+        HxBridge.register("dungeon.warpShift", (server, args) -> {
+            HxAbilities.setWarpShift(args != null && args.has("nth") ? args.get("nth").getAsInt() : 0,
+                    args != null && args.has("x") ? args.get("x").getAsInt() : 0, args != null && args.has("z") ? args.get("z").getAsInt() : 0);
+            return null;
+        });
+        HxBridge.register("dungeon.breakRefuse", (server, args) -> {
+            HxAbilities.setBreakRefuse(args != null && args.has("x") ? new net.minecraft.core.BlockPos(args.get("x").getAsInt(),
+                    args.get("y").getAsInt(), args.get("z").getAsInt()) : null, args != null && args.has("times") ? args.get("times").getAsInt() : 0);
+            return null;
+        });
         HxBridge.register("dungeon.warpEcho", (server, args) -> {
             HxAbilities.setWarpEcho(args != null && args.has("on") && args.get("on").getAsBoolean());
             return null;
