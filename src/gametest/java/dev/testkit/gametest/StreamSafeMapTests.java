@@ -29,8 +29,10 @@ import java.util.Set;
  * game's own framebuffer ({@code takeScreenshot}: what OBS Game Capture, Discord and F2 get) over the Dungeon Map's square:
  * <ul>
  *   <li>B: Funny Map off, no mimic latched (the plain normal map); A0: Funny Map on; A: Funny Map on, mimic latched;</li>
- *   <li>game-frame-normal: with Stream Safe on (Funny Map, mimic latched) the frame equals B, and the HUD's draw names only
- *       the 4 rooms the item shows (A and B differ: the premise that the Funny Map shows more);</li>
+ *   <li>game-frame-normal: the Funny Map's own tick does nothing while the Stream Safe card's switches are off (frame stays
+ *       A); with Only Certain Features on, the frame equals B and the HUD's draw names only the rooms the item shows (A and B
+ *       differ: the premise that the Funny Map shows more); All Features alone, and a tick saved before the card existed
+ *       (Only Certain Features never chosen), give B too;</li>
  *   <li>mimic-hidden: A differs from A0 (the tint is there on the Funny Map) and the Stream Safe frame has none of it;</li>
  *   <li>overlay-window: a window owned by the game window over the map's exact screen rectangle, styles layered,
  *       transparent, no-activate and tool window, GetWindowDisplayAffinity 0x11, shown;</li>
@@ -57,6 +59,7 @@ public class StreamSafeMapTests implements FabricClientGameTest {
     private static final String MAP = "livemap.LiveMapConfig";
     private static final String PAINTER = "livemap.MapPainter";
     private static final String SAFE = "livemap.StreamSafeMap";
+    private static final String STREAMER = "streamer.StreamerMode";
     private static final int ROOM_GRID = 6;
     private static final long EX_WANT = 0x00080000L | 0x20L | 0x08000000L | 0x80L;
 
@@ -97,6 +100,17 @@ public class StreamSafeMapTests implements FabricClientGameTest {
                 SimMapItemTests.tryWith(restore, MAP, "FunnyMap", false);
                 Mod.set(MAP, "setShowMimicRoom", true);
                 Mod.set(MAP, "setStreamSafe", false);
+                if (cheat) {
+                    // The Stream Safe card's two switches: off, and back to what they were afterwards.
+                    boolean all0 = (Boolean) Mod.staticCall(STREAMER, "streamSafeAll");
+                    boolean only0 = (Boolean) Mod.staticCall(STREAMER, "streamSafeOnly");
+                    restore.add(0, () -> {
+                        card("setStreamSafeOnly", only0);
+                        card("setStreamSafeAll", all0);
+                    });
+                    card("setStreamSafeAll", false);
+                    card("setStreamSafeOnly", false);
+                }
                 try {
                     Mod.set(MAP, "setMapThemeName", "REAL");
                 } catch (AssertionError oldJar) {
@@ -170,8 +184,13 @@ public class StreamSafeMapTests implements FabricClientGameTest {
             println("rooms drawn: normal " + normalRooms + ", funny " + funnyRooms + "; A0 vs B " + pct(funnyVsNormal)
                     + ", A vs A0 " + pct(mimicVsNot));
 
-            // Stream Safe on.
+            // The tick alone: the card's switches are off, so the game's frame keeps the Funny Map.
             ctx.runOnClient(mc -> Mod.set(MAP, "setStreamSafe", true));
+            ctx.waitTicks(5);
+            double tickAlone = diff(shot(ctx, out, "A1-tick-card-off"), a, rect);
+
+            // Stream Safe on: Only Certain Features with the Funny Map ticked.
+            ctx.runOnClient(mc -> card("setStreamSafeOnly", true));
             long pushes0 = pushes(ctx);
             long t0 = System.currentTimeMillis();
             while (!hidden && pushes(ctx) < pushes0 + 3 && System.currentTimeMillis() - t0 < 15_000) {
@@ -182,11 +201,30 @@ public class StreamSafeMapTests implements FabricClientGameTest {
             int safeRooms = drawnRooms(ctx);
             double gameVsNormal = diff(c, b, rect);
             double gameVsFunny = diff(c, a, rect);
-            row(R_GAME, gameVsNormal < 0.005 && funnyVsNormal > 0.02 && safeRooms == normalRooms && funnyRooms > normalRooms
+
+            // All Features with the tick off.
+            ctx.runOnClient(mc -> {
+                Mod.set(MAP, "setStreamSafe", false);
+                card("setStreamSafeAll", true);
+            });
+            ctx.waitTicks(5);
+            double allVsNormal = diff(shot(ctx, out, "C1-all-features"), b, rect);
+            // A tick saved before the card: All Features off, Only Certain Features never chosen.
+            ctx.runOnClient(mc -> {
+                card("setStreamSafeAll", false);
+                Mod.setField(STREAMER, "streamSafeOnly", null);
+                Mod.set(MAP, "setStreamSafe", true);
+            });
+            ctx.waitTicks(5);
+            double oldTickVsNormal = diff(shot(ctx, out, "C2-old-tick"), b, rect);
+
+            row(R_GAME, tickAlone < 0.005 && allVsNormal < 0.005 && oldTickVsNormal < 0.005 && gameVsNormal < 0.005 && funnyVsNormal > 0.02 && safeRooms == normalRooms && funnyRooms > normalRooms
                             && normalRooms > 0,
                     "Stream Safe frame vs normal B " + pct(gameVsNormal) + " differ (want ~0), vs Funny A " + pct(gameVsFunny)
                             + "; HUD draw names " + safeRooms + " rooms (normal " + normalRooms + ", funny " + funnyRooms
-                            + "); premise A0 vs B " + pct(funnyVsNormal));
+                            + "); premise A0 vs B " + pct(funnyVsNormal) + "; tick with card off vs A " + pct(tickAlone)
+                            + ", All Features vs B " + pct(allVsNormal) + ", tick from before the card vs B "
+                            + pct(oldTickVsNormal));
             row(R_MIMIC, mimicVsNot > 0.02 && gameVsNormal < 0.005, "mimic tint on the Funny Map: A vs A0 " + pct(mimicVsNot)
                     + " differ; Stream Safe frame vs plain normal " + pct(gameVsNormal));
 
@@ -344,6 +382,10 @@ public class StreamSafeMapTests implements FabricClientGameTest {
         int x1 = (int) Math.ceil((pos[0] + side * scale) * gs);
         int y1 = (int) Math.ceil((pos[1] + side * scale) * gs);
         return new int[]{x0, y0, x1 - x0, y1 - y0};
+    }
+
+    private static void card(String setter, boolean on) {
+        Mod.staticCall(STREAMER, setter, on);
     }
 
     private static int drawnRooms(ClientGameTestContext ctx) {
