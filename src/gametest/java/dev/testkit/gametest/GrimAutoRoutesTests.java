@@ -22876,6 +22876,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});
+            // The last case may have ended on a start tile: its route counts as just finished until he steps off it, and
+            // the next case's node under him would stay latched. Keys it left held are let go too.
+            ModUnderTest.staticCall(EXECUTOR, "clearJustFinished", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall(EXECUTOR, "clearStoppedByUser", new Class<?>[]{}, new Object[]{});
+            net.minecraft.client.KeyMapping.releaseAll();
             mc.player.getInventory().setSelectedSlot(3);
             ModUnderTest.auraTurns();
         });

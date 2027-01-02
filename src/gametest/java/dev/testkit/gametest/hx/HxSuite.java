@@ -76,6 +76,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxToggleRest1224Cases.register(s); // features' keys with Minecraft's controls on Toggle
                     HxMapSettle1225Cases.register(s); // a puzzle click right after a map trip (aclt-puzzlesettle-1225)
                     HxHideLow1129Cases.register(s);   // 1129-hx-hidelow-same-* (ac-hide-low-1129)
+                    HxHomeHold1231Cases.register(s);    // 1231-hx-homehold (f2stalls-1231)
                     HxGreenHome1227Cases.register(s);   // 1227-hx-greenhome-same-* (clear-end-greenroom-1227)
                     HxSellFull1223Cases.register(s);   // 1223-hx-sellfull-* (ac-autosell-full-1223)
                     HxDraftSell1231Cases.register(s);   // 1231-hx-draftsell-* (quiz-sackfull-1231)
