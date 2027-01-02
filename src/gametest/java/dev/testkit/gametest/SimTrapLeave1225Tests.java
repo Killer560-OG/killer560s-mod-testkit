@@ -575,7 +575,8 @@ public final class SimTrapLeave1225Tests {
         });
         for (int t = 0; t < 1200 && !(w.out >= 0 && w.tick > w.out + 10) && !(w.walkAt >= 0 && w.tick > w.walkAt + 300); t++) {
             ctx.waitTicks(1);
-            if (w.hitchMs > 0 && w.hitchAt < 0 && w.secretAt >= 0) {
+            // atHitch: by the node alone, as a bat can meet its wait with the chest never shown and no secret counted.
+            if (w.hitchMs > 0 && w.hitchAt < 0 && (w.secretAt >= 0 || w.atHitch != null && w.awaitAt >= 0)) {
                 ctx.runOnClient(mc -> hitch(mc, w));
             }
             if (w.atHitch != null && w.hitchAt >= 0) {
