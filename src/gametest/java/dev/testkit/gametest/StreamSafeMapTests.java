@@ -30,7 +30,7 @@ import java.util.Set;
  * <ul>
  *   <li>B: Funny Map off, no mimic latched (the plain normal map); A0: Funny Map on; A: Funny Map on, mimic latched;</li>
  *   <li>game-frame-normal: the Funny Map's own tick does nothing while the Stream Safe card's switches are off (frame stays
- *       A); with Only Certain Features on, the frame equals B and the HUD's draw names only the rooms the item shows (A and B
+ *       the Funny Map); with Only Certain Features on, the frame equals B and the HUD's draw names only the rooms the item shows (A and B
  *       differ: the premise that the Funny Map shows more); All Features alone, and a tick saved before the card existed
  *       (Only Certain Features never chosen), give B too;</li>
  *   <li>mimic-hidden: A differs from A0 (the tint is there on the Funny Map) and the Stream Safe frame has none of it;</li>
@@ -187,7 +187,8 @@ public class StreamSafeMapTests implements FabricClientGameTest {
             // The tick alone: the card's switches are off, so the game's frame keeps the Funny Map.
             ctx.runOnClient(mc -> Mod.set(MAP, "setStreamSafe", true));
             ctx.waitTicks(5);
-            double tickAlone = diff(shot(ctx, out, "A1-tick-card-off"), a, rect);
+            double tickAlone = funnyShown(shot(ctx, out, "A1-tick-card-off"), a, b, rect);
+            int tickRooms = drawnRooms(ctx);
 
             // Stream Safe on: Only Certain Features with the Funny Map ticked.
             ctx.runOnClient(mc -> card("setStreamSafeOnly", true));
@@ -208,7 +209,8 @@ public class StreamSafeMapTests implements FabricClientGameTest {
                 card("setStreamSafeAll", true);
             });
             ctx.waitTicks(5);
-            double allVsNormal = diff(shot(ctx, out, "C1-all-features"), b, rect);
+            double allFunny = funnyShown(shot(ctx, out, "C1-all-features"), a, b, rect);
+            int allRooms = drawnRooms(ctx);
             // A tick saved before the card: All Features off, Only Certain Features never chosen.
             ctx.runOnClient(mc -> {
                 card("setStreamSafeAll", false);
@@ -216,15 +218,17 @@ public class StreamSafeMapTests implements FabricClientGameTest {
                 Mod.set(MAP, "setStreamSafe", true);
             });
             ctx.waitTicks(5);
-            double oldTickVsNormal = diff(shot(ctx, out, "C2-old-tick"), b, rect);
+            double oldFunny = funnyShown(shot(ctx, out, "C2-old-tick"), a, b, rect);
+            int oldRooms = drawnRooms(ctx);
 
-            row(R_GAME, tickAlone < 0.005 && allVsNormal < 0.005 && oldTickVsNormal < 0.005 && gameVsNormal < 0.005 && funnyVsNormal > 0.02 && safeRooms == normalRooms && funnyRooms > normalRooms
+            row(R_GAME, tickAlone > 0.98 && tickRooms == funnyRooms && allFunny < 0.005 && allRooms == normalRooms
+                            && oldFunny < 0.005 && oldRooms == normalRooms && gameVsNormal < 0.005 && funnyVsNormal > 0.02 && safeRooms == normalRooms && funnyRooms > normalRooms
                             && normalRooms > 0,
                     "Stream Safe frame vs normal B " + pct(gameVsNormal) + " differ (want ~0), vs Funny A " + pct(gameVsFunny)
                             + "; HUD draw names " + safeRooms + " rooms (normal " + normalRooms + ", funny " + funnyRooms
-                            + "); premise A0 vs B " + pct(funnyVsNormal) + "; tick with card off vs A " + pct(tickAlone)
-                            + ", All Features vs B " + pct(allVsNormal) + ", tick from before the card vs B "
-                            + pct(oldTickVsNormal));
+                            + "); premise A0 vs B " + pct(funnyVsNormal) + "; Funny Map's own pixels shown, and rooms drawn: tick with card off "
+                            + pct(tickAlone) + " / " + tickRooms + ", All Features " + pct(allFunny) + " / " + allRooms
+                            + ", tick from before the card " + pct(oldFunny) + " / " + oldRooms);
             row(R_MIMIC, mimicVsNot > 0.02 && gameVsNormal < 0.005, "mimic tint on the Funny Map: A vs A0 " + pct(mimicVsNot)
                     + " differ; Stream Safe frame vs plain normal " + pct(gameVsNormal));
 
@@ -495,6 +499,24 @@ public class StreamSafeMapTests implements FabricClientGameTest {
             }
         }
         return true;
+    }
+
+    /** Share of the pixels the Funny Map changes ({@code funny} against {@code normal}) that {@code x} shows as the Funny
+     *  Map does. Only those: the world behind the HUD's clear parts drifts between shots. */
+    private static double funnyShown(BufferedImage x, BufferedImage funny, BufferedImage normal, int[] r) {
+        long n = 0;
+        long shown = 0;
+        for (int j = r[1]; j < r[1] + r[3]; j++) {
+            for (int i = r[0]; i < r[0] + r[2]; i++) {
+                if (!close(funny.getRGB(i, j), normal.getRGB(i, j))) {
+                    n++;
+                    if (close(x.getRGB(i, j), funny.getRGB(i, j))) {
+                        shown++;
+                    }
+                }
+            }
+        }
+        return n == 0 ? 1.0 : shown / (double) n;
     }
 
     /** {share of the overlay's opaque pixels equal to the image's, how many opaque pixels}. */
