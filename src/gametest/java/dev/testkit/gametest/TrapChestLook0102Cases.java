@@ -84,7 +84,7 @@ final class TrapChestLook0102Cases {
                 String report = "";
                 try (SameTickActs.Round r = SameTickActs.round(c, act, () -> acting[0] && beat.getAsBoolean(),
                         p -> looks(p, at), 7, 8)) {
-                    GrimAutoRoutesTests.walkOnto(ctx, 14.5, 4.5, 14, 6);
+                    walkOntoLookingDown(ctx);
                     acting[0] = true;
                     for (int i = 0; i < 40 && GrimAutoRoutesTests.relPos(ctx).z < 19.5; i++) {
                         if (act == SameTick.Act.TP && i > 2 && i % EVERY.get(how) == 0) {
@@ -131,6 +131,20 @@ final class TrapChestLook0102Cases {
             });
             GrimAutoRoutesTests.setBlocks(ctx, Map.of(rel, "minecraft:air"));
             GrimAutoRoutesTests.resetRoutes(ctx);
+        }
+    }
+
+    /** As walkOnto(14.5, 4.5 onto 14, 6), but looking at the floor, as his breaker node leaves him: a level look is already
+     *  on the chest without the route turning. */
+    private static void walkOntoLookingDown(ClientGameTestContext ctx) {
+        GrimAutoRoutesTests.tpRel(ctx, 14.5, 4.5, 0f, 75f);
+        ctx.waitTicks(10);
+        ctx.getInput().holdKey(o -> o.keyUp);
+        try {
+            GrimAutoRoutesTests.waitFor(ctx, 40, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
+                    "com.killer560.hub.autoroutes.RouteExecutor", "isRunning")));
+        } finally {
+            ctx.getInput().releaseKey(o -> o.keyUp);
         }
     }
 
