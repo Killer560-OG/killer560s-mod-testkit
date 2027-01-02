@@ -179,8 +179,8 @@ public class PerfGateTest implements FabricClientGameTest {
             PerfBench.close(ctx);
         }
         if (!failures.isEmpty()) {
-            throw new AssertionError("[" + NAME + "] over budget (us per frame at 144 fps):\n  "
-                    + String.join("\n  ", failures));
+            throw new AssertionError("[" + NAME + "] over budget (us per frame at 144 fps): "
+                    + String.join("; ", failures).replaceAll(" {2,}", " "));
         }
         System.out.println("[" + NAME + "] PASS" + (write ? " (baseline written)" : ""));
     }

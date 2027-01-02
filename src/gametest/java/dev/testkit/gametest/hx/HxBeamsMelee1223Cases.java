@@ -91,6 +91,7 @@ final class HxBeamsMelee1223Cases {
             s.test("1223-hx-beamsmelee-same-" + a, c -> new HxBeamsMelee1223Cases().same(c, a));
         }
         s.test("1226-hx-beamsmelee-slowanswer", c -> new HxBeamsMelee1223Cases().same(c, "slow"));
+            s.test("1231-hx-beamsmelee-slowline", c -> new HxBeamsMelee1223Cases().same(c, "slowline"));
     }
 
     private static void hook() {
@@ -243,9 +244,12 @@ final class HxBeamsMelee1223Cases {
                 Mod.staticCall("util.RightClick", "reset"); // an earlier case's unpaired block click
                 map(cr);
                 config(true);
-                Latency.install(LATENCY_MS);
+                Latency.install("slowline".equals(a) ? 600 : LATENCY_MS);
                 return null;
             });
+            if ("slowline".equals(a)) {
+                c.ctx().waitTicks(100); // pings answered on the slow line
+            }
             int warps0 = warps(c);
             long mark = LogTap.mark();
             DIGS.clear();
@@ -321,6 +325,8 @@ final class HxBeamsMelee1223Cases {
             int landing = (int) LogTap.since(mark).stream().filter(l -> l.contains("Beams (melee): hit ")
                     && l.contains(" on its landing tick")).count();
             int landed = warps(c) - warps0;
+            long again = LogTap.since(mark).stream().filter(l -> l.contains("Beams (melee): no answer to the")).count();
+            c.check(!"slowline".equals(a) || again == 0, again + " hit(s) taken again while their answer was on the way");
             c.note("beams melee " + a + ": " + landed + " warp(s) landed, " + landing + " hit(s) on their landing tick, wrong hits "
                     + wrong + ", ticks from a hit to the next warp " + GAPS);
             c.check(bad.isEmpty(), String.join("; ", bad));

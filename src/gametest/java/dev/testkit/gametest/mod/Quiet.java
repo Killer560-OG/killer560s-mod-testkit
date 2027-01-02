@@ -21,6 +21,9 @@ public final class Quiet {
 
     /** {config class (relative to com.killer560.hub), boolean setter} - each set to false. */
     private static final String[][] SETTERS = {
+            // Song sharing keeps the relay up (Show Others' Songs is on by default).
+            {"spotify.SongShareConfig", "setShowOthers"},
+            {"spotify.SongShareConfig", "setShareSong"},
             {"bridge.BridgeConfig", "setEnabled"},                    // Devonian/NoammAddons/Odin chat bridges
             {"modchat.ModChatConfig", "setEnabled"},                  // mod chat; drives RelayClient.update
             {"partydata.PartyDataConfig", "setShareEnabled"},         // party data sharing over the relay

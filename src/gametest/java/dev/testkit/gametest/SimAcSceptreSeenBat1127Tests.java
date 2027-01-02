@@ -32,7 +32,8 @@ import java.util.regex.Pattern;
 @dev.testkit.harness.RequiresMod("killer560smod")
 public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
 
-    private static final String NAME = "1127-sim-acsceptre-seenbat";
+    private static String NAME = "1127-sim-acsceptre-seenbat";
+    private static int LAG_MS;
     private static final String SIM_STATE = "com.killer560.hub.roomsim.SimState";
     private static final String SIM_MOBS = "com.killer560.hub.roomsim.SimMobs";
     private static final String SIM_ITEMS = "com.killer560.hub.roomsim.SimItems";
@@ -45,9 +46,20 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final Pattern USE = Pattern.compile("\\[Bat\\] #(\\d+) use tick (\\d+) ");
     private static final int MIN_GAP = 4;
+    private static final Pattern SKIPPED = Pattern.compile("\\[AutoClear\\] skipped .* at (-?\\d+), (-?\\d+), (-?\\d+): the block that"
+            + " reaches it, .* has no way back out");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        run(ctx, "1127-sim-acsceptre-seenbat", 0);
+    }
+
+    /**
+     * {@code lagMs} more round trip: only the good phase, under the case name {@code name}.
+     */
+    static void run(ClientGameTestContext ctx, String name, int lagMs) {
+        NAME = name;
+        LAG_MS = lagMs;
         if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
             return;
         }
@@ -94,6 +106,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
             failures.add("scenario threw: " + t);
             t.printStackTrace(System.out);
         } finally {
+            ctx.runOnClient(mc -> dev.testkit.harness.Latency.remove());
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SIM_MOBS, "setClearRoomsOnEntry", new Class<?>[]{boolean.class},
                     new Object[]{true}));
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AUTO, "cancel"));
@@ -186,7 +199,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
         int phase = 0;
         List<String> lines = new ArrayList<>();
         for (SimAutoClearTests.Room room : mobRooms) {
-            if (room.name().equals(standing) || phase >= 2) {
+            if (room.name().equals(standing) || phase >= (LAG_MS > 0 ? 1 : 2)) {
                 continue;
             }
             List<BlockPos> spots = SimAutoClear1020Tests.spreadSpots(ctx, room, 5, 8.0);
@@ -199,6 +212,11 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                     new Object[]{room.name()}));
             List<SimAutoClearTests.Placed> placed = SimAutoClear1020Tests.spawnAt(ctx, room.name(), spots);
             ctx.waitTicks(30);
+            // Nothing is trusted until two one-bat kills, and a first room can die to two splashing casts.
+            ctx.runOnClient(mc -> proveBatDamage());
+            if (LAG_MS > 0) {
+                SimSlowLine1230Tests.line(ctx, LAG_MS);
+            }
             int unseenBefore = unseen(ctx);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(SCEPTRE, "dropNextCasts", new Class<?>[]{int.class},
                     new Object[]{drop ? 2 : 0}));
@@ -238,7 +256,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                 failures.add("the jar has no seen-bat check (batsUnseen missing): " + line);
                 return line;
             }
-            if (dead < 3 || done.get() == null) {
+            if (dead < 3 || done.get() == null && !onlyUnreachableLeft(placed, alive, LogTap.since(mark))) {
                 failures.add("the clear did not kill the zombies: " + line);
             }
             if (close > 0) {
@@ -251,11 +269,49 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                 failures.add("dropped casts were not noticed and cast again: " + line);
             }
         }
-        if (phase == 2) {
+        if (phase == (LAG_MS > 0 ? 1 : 2)) {
             return String.join(" | ", lines);
         }
         failures.add("setup: fewer than 2 mob rooms with 4 open floor spots 8 blocks apart (" + phase + ")");
         return "no room";
+    }
+
+    /**
+     * Whether every zombie still alive stands where Auto Clear said it will not go: the only block reaching it has no way
+     * back out. The spots are picked without regard to that, on any floor.
+     */
+    private static boolean onlyUnreachableLeft(List<SimAutoClearTests.Placed> placed,
+                                               Map<UUID, String> alive, List<String> log) {
+        List<Vec3> skipped = new ArrayList<>();
+        for (String l : log) {
+            Matcher m = SKIPPED.matcher(l);
+            if (m.find()) {
+                skipped.add(new Vec3(Integer.parseInt(m.group(1)) + 0.5, Integer.parseInt(m.group(2)),
+                        Integer.parseInt(m.group(3)) + 0.5));
+            }
+        }
+        for (SimAutoClearTests.Placed p : placed) {
+            if ("dead".equals(alive.get(p.id()))) {
+                continue;
+            }
+            Vec3 at = Vec3.atBottomCenterOf(p.at());
+            if (skipped.stream().noneMatch(k -> k.distanceTo(at) < 2.0)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Two one-bat kills of a sturdy mob, as a run that has been clearing would hold. */
+    @SuppressWarnings("unchecked")
+    private static void proveBatDamage() {
+        try {
+            var f = Class.forName(AUTO).getDeclaredField("oneBatKills");
+            f.setAccessible(true);
+            ((List<Double>) f.get(null)).addAll(List.of(1000.0, 1000.0));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     /** Trusted casts taken back for want of a bat, -1 on a jar without the check. */

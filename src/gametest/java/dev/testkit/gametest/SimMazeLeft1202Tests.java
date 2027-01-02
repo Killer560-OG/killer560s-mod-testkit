@@ -569,7 +569,7 @@ public final class SimMazeLeft1202Tests {
     public static final class TakeOverWeirdos extends SimPuzzleSolveTests.Base {
         public TakeOverWeirdos() {
             super(new SimPuzzleSolveTests.Spec("takeover-weirdos-1202", "Three Weirdos", "setAutoWeirdosEnabled",
-                    "isAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", SimPuzzleSolveTests.AOTV_SLOT, false,
+                    "isAutoWeirdosEnabled", "WeirdosSolverConfig", "SimWeirdosPuzzle", SimPuzzleSolveTests.AOTV_SLOT, false,
                     60, SimPuzzleSolveTests.Approach.NONE, "WeirdosSolverFeature.getCorrectChestPos",
                     "WeirdosSolverFeature.getWrongChestCount"));
         }
