@@ -105,7 +105,7 @@ final class Ap3EdgeStep0101Cases {
             if (act != null) {
                 Ap3SameTick1105Cases.rods(c);
                 st = Ap3SameTick1105Cases.start(c, act, p -> p instanceof ServerboundPlayerInputPacket i && i.input().jump());
-                if (act == SameTick.Act.ATTACK) st.digAnywhereWhen(() -> true);
+                if (act == SameTick.Act.ATTACK) st.digAnywhereWhen(() -> true).armedBy(() -> true); // his swing in the air is counted only when armed
             }
             int fired = 0;
             for (int n = 0; n < 16; n++) {
