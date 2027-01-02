@@ -10316,6 +10316,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /** Auto Charge is asked to charge (its settings and place say so) and holds back only because he refused it. */
+    private static boolean refusedWhileWanted(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.get("zpew.ZeroPingEtherwarpConfig",
+                "wantsAutoCharge")) && Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.field("blink.BlinkCharge", "autoRefused")));
+    }
+
     private static void chargeKeyPress(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE));
         ctx.waitTicks(2);
@@ -10347,8 +10353,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean offNow = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
             ctx.waitTicks(60);
             boolean stuckOn = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            boolean asked = refusedWhileWanted(ctx);
             ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
             ctx.waitTicks(60);
+            asked &= refusedWhileWanted(ctx);
             boolean stuckOff = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
             String why = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(CHARGE, "noBankReason")));
             // Leaving the dungeon clears the refusal; this arena's scoreboard is always a dungeon, so the flag is cleared here.
@@ -10372,6 +10380,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(taken && offNow, "his Charge key did not take Auto Charge's charge over and switch it off");
             check(stuckOn, "Auto Charge started again after his key refused it (Blink on)");
             check(stuckOff, "Auto Charge started again after his key refused it, once the card went off");
+            check(asked, "Auto Charge stayed off without being wanted and refused: nothing shows it refused");
             check(why.contains("switched off by your Charge key"), "the log reason does not name the refusal: " + why);
             check(!blinkCardOn(ctx) && again && bank1 > 0, "Auto Charge did not charge with the card off after the refusal "
                     + "was cleared");
