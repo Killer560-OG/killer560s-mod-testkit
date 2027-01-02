@@ -108,6 +108,7 @@ final class Ap3CrouchGrim1203Cases {
                 count = Integer.parseInt(l.substring(l.indexOf(": crouch ") + 9).split(" ")[0]);
                 pings = 0;
                 pinged = 0;
+                pingThisTick = false; // answered before the node fired: no tick of this hold
                 wire.setLength(0);
                 wire.append('A');
             }
