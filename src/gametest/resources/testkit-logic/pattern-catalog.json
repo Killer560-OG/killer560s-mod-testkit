@@ -1,14 +1,14 @@
 {
  "generatedBy": "tools/extract-patterns.py",
- "generatedAt": "2027-01-01T16:06:35",
+ "generatedAt": "2027-01-01T21:12:33",
  "modSource": "batch",
- "modGitSha": "1a31151a38bb6a7bcf02cbfdfe605bbddec4be8e",
+ "modGitSha": "0d73ad7b00bd049f55e1c568d0d9519cbd8063f8",
  "modSourceDirty": false,
- "count": 1141,
+ "count": 1143,
  "byKind": {
   "dynamic": 18,
   "element": 63,
-  "field": 1011,
+  "field": 1013,
   "local": 49
  },
  "unresolved": 185,
@@ -5028,6 +5028,30 @@
    "flags": null,
    "kind": "field",
    "expr": "\"^(\\\\[[^\\\\]]*\\\\]|[^:\\\\[]*):([^:]*)$\""
+  },
+  {
+   "id": "gui.HoverText#LABEL",
+   "cls": "gui.HoverText",
+   "field": "LABEL",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/gui/HoverText.java",
+   "line": 39,
+   "regex": "(?<=^|[.!?] |[.!?]\\) |\n)([A-Z0-9][^ :.!?\n\"]*(?: [^ :.!?\n\"']+){0,5}): ",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?<=^|[.!?] |[.!?]\\\\) |\\n)([A-Z0-9][^ :.!?\\n\\\"]*(?: [^ :.!?\\n\\\"']+){0,5}): \""
+  },
+  {
+   "id": "gui.HoverText#SENTENCE_END",
+   "cls": "gui.HoverText",
+   "field": "SENTENCE_END",
+   "index": null,
+   "file": "src/main/java/com/killer560/hub/gui/HoverText.java",
+   "line": 41,
+   "regex": "(?<=[.!?]) (?=[A-Z0-9\"'/(])",
+   "flags": null,
+   "kind": "field",
+   "expr": "\"(?<=[.!?]) (?=[A-Z0-9\\\"'/(])\""
   },
   {
    "id": "gui.SettingsButtonWidget#SWITCH_TEXT",
