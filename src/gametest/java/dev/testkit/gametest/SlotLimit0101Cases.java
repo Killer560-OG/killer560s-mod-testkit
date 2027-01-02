@@ -230,13 +230,16 @@ final class SlotLimit0101Cases {
             BlockPos goal = ctx.computeOnClient(mc -> GrimAutoRoutesTests.real(
                     ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current"), 20, F - 1, 20));
             int before = corrections(ctx);
-            ctx.runOnClient(mc -> {
-                mc.player.getInventory().setSelectedSlot(HYPERION);
-                mana(mc);
-            });
+            ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             ctx.waitTicks(3);
+            // His scroll to the sword goes out in the tick right before the trip's first warp.
             ctx.runOnClient(mc -> {
                 SlotLimiter.start(mc, true);
+                mana(mc);
+                mc.player.getInventory().setSelectedSlot(HYPERION);
+            });
+            ctx.waitTicks(1);
+            ctx.runOnClient(mc -> {
                 ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.ClearExecutor", "etherPath",
                         new Class<?>[]{BlockPos.class, Runnable.class}, new Object[]{goal, null});
             });
@@ -279,7 +282,7 @@ final class SlotLimit0101Cases {
         Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
         Object store = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteStore", "getInstance");
         Object route = ModUnderTest.call(store, "forRoom", new Class<?>[]{String.class}, new Object[]{GrimAutoRoutesTests.room});
-        Object node = ((List<?>) ModUnderTest.call(route, "nodes", new Class<?>[0], new Object[0])).get(0);
+        Object node = ((List<?>) ModUnderTest.call(route, "nodes", new Class<?>[0], new Object[0])).get(1);
         ModUnderTest.staticCall(EXECUTOR, "start", new Class<?>[]{route.getClass(), frame.getClass(), node.getClass()},
                 new Object[]{route, frame, node});
     }
@@ -291,11 +294,15 @@ final class SlotLimit0101Cases {
         try {
             GrimAutoRoutesTests.setBlocks(ctx, Map.of(new int[]{6, F, 8}, "minecraft:stone", new int[]{6, F + 1, 8},
                     "minecraft:stone", new int[]{6, F + 2, 8}, "minecraft:stone"));
-            // No start mark: the case starts it, a tick behind his use.
-            GrimAutoRoutesTests.writeRoute(ctx, List.of(GrimAutoRoutesTests.ew(6, 6, 16, 6, false)));
+            // The start node is far off, so the one he stands on does not fire by itself: the case starts it, a tick behind his use.
+            GrimAutoRoutesTests.writeRoute(ctx, List.of(GrimAutoRoutesTests.ew(22, 22, 22, 14, true),
+                    GrimAutoRoutesTests.ew(6, 6, 16, 6, false)));
             GrimAutoRoutesTests.tpRel(ctx, 6.5, 6.5, 0f, 0f);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             ctx.waitTicks(20);
+            Vec3 from = GrimAutoRoutesTests.relPos(ctx);
+            check(Math.floor(from.x) == 6 && Math.floor(from.z) == 6 && !ctx.computeOnClient(mc ->
+                    (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")), "not standing on the node with the route still to start: " + from);
             int before = corrections(ctx);
             long mark = LogTap.mark();
             JsonObject stats = GrimAutoRoutesTests.stats();
