@@ -8,14 +8,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * {@code 1230-sim-quiz-lastanswer} (killer560 2026-12-30: "it doesnt actually need to do the final quiz answer instantly only it
- * can get it at any time"): a sim F7 with live mobs, Dungeon Autopilot in Solo 300 with Quiz First. Once question 3 is open the
- * last answer is one more stop of the route: rooms are taken between its opening and the press, he does not turn back after the
- * one he is in, and the Quiz is still answered before the run ends. The origin jar goes straight back.
+ * can get it at any time"): a sim F7 with live mobs, Dungeon Autopilot in Solo 300 with Quiz First. The last answer is one more
+ * stop of the route, so question 3 opening changes nothing: a room he is not yet in when it opens is still cleared before the
+ * press, whether he set out for it before or after (a tick before is as right as a tick after), and the Quiz is still answered
+ * before the run ends. A jar from before this goes straight back.
  */
 public class SimQuizLast1230Tests implements FabricClientGameTest {
     static final String NAME = "1230-sim-quiz-lastanswer";
@@ -24,7 +23,10 @@ public class SimQuizLast1230Tests implements FabricClientGameTest {
     private static final String SIM_FLOOR = "com.killer560.hub.roomsim.SimMobFloor";
     /** Ticks after the opening the answer comes at the soonest when a room was done first. */
     private static final int LATE = 20;
-    private static final Pattern ONWARD = Pattern.compile("Quiz: (-?\\d+) tick\\(s\\) until question 3 opens; (?:clearing|doing) (.+?) meanwhile");
+    /** Floors tried when the run had nothing else left to do by the time question 3 opened. */
+    private static final int ATTEMPTS = 3;
+    /** The sim's own line, so what counts is a room done, not when the decision for it fell in the countdown. */
+    private static final String CLEARED = "[Sim] room cleared: ";
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -55,11 +57,22 @@ public class SimQuizLast1230Tests implements FabricClientGameTest {
             System.setProperty("testkit.mobfloorCode", SimAcQuiz1117Tests.returnFloor());
         }
         try {
-            SimMobFloorTests.buildMobFloor(ctx, failures, new ArrayList<>());
-            if (ctx.computeOnClient(mc -> mc.level == null)) {
-                failures.add("the floor did not load");
-            } else {
-                body(ctx, failures);
+            boolean judged = false;
+            for (int attempt = 1; attempt <= ATTEMPTS && !judged; attempt++) {
+                if (attempt > 1) {
+                    ctx.runOnClient(mc -> ModUnderTest.staticCall(AS, "stop", new Class<?>[]{String.class, boolean.class},
+                            new Object[]{"test over", true}));
+                    SimMobFloorTests.leave(ctx);
+                }
+                SimMobFloorTests.buildMobFloor(ctx, failures, new ArrayList<>());
+                if (ctx.computeOnClient(mc -> mc.level == null)) {
+                    failures.add("the floor did not load");
+                    break;
+                }
+                judged = body(ctx, failures);
+            }
+            if (!judged && failures.isEmpty()) {
+                failures.add("no attempt in " + ATTEMPTS + " left a room to clear when question 3 opened");
             }
         } finally {
             ctx.runOnClient(mc -> {
@@ -87,7 +100,8 @@ public class SimQuizLast1230Tests implements FabricClientGameTest {
         }
     }
 
-    private static void body(ClientGameTestContext ctx, List<String> failures) {
+    /** False when the run had no other room left, so this floor cannot tell when the answer was given. */
+    private static boolean body(ClientGameTestContext ctx, List<String> failures) {
         ctx.runOnClient(mc -> {
             Object auto = ModUnderTest.config("com.killer560.hub.autopuzzles.AutoPuzzlesConfig");
             ModUnderTest.set(auto, "setAutoPuzzlesMasterEnabled", true);
@@ -113,50 +127,65 @@ public class SimQuizLast1230Tests implements FabricClientGameTest {
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
             failures.add("the Autopilot refused to start");
-            return;
+            return true;
         }
         int openAt = -1;
         int doneAt = -1;
         List<String> log = new ArrayList<>();
-        for (int t = 0; t < 6 * 1200 && doneAt < 0; t += 5) {
-            ctx.waitTicks(5);
+        long openMark = -1;
+        String in = null;   // the room he stood in as it opened: every jar finishes that one
+        for (int t = 0; t < 6 * 1200 && doneAt < 0; t++) {
+            ctx.waitTicks(1);
             if (ctx.computeOnClient(mc -> mc.level == null || mc.player == null)) {
                 failures.add("the world went away");
-                return;
+                return true;
             }
             if (ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "done"))) {
                 doneAt = t;
-                log = LogTap.since(mark);
+                log = LogTap.since(openAt < 0 ? mark : openMark);
             } else if (openAt < 0 && ctx.computeOnClient(mc -> (Integer) ModUnderTest.staticCall(QUIZ_STATE, "question") == 3
                     && (Boolean) ModUnderTest.staticCall(QUIZ_STATE, "answerable"))) {
                 openAt = t;
+                openMark = LogTap.mark();
+                in = ctx.computeOnClient(mc -> (String) ModUnderTest.staticCall("com.killer560.hub.roomsim.SimState", "currentRoomName"));
             }
             if (!ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
                 break;
             }
         }
         Set<String> onward = new LinkedHashSet<>();
-        String in = null;   // the room he was in as it opened: every jar finishes that one
         for (String l : log) {
-            Matcher m = ONWARD.matcher(l);
-            if (m.find()) {
-                if (Integer.parseInt(m.group(1)) > 0) {
-                    in = m.group(2);
-                } else if (!m.group(2).equals(in)) {
-                    onward.add(m.group(2));
-                    println("log: " + l);
-                }
+            int at = l.indexOf(CLEARED);
+            if (at < 0 || openAt < 0) {
+                continue;
+            }
+            String room = l.substring(at + CLEARED.length()).split(" \\(", 2)[0];
+            if (!room.equals(in)) {
+                onward.add(room);
+                println("log: " + l);
             }
         }
-        println("question 3 open at " + openAt / 20.0 + " s, answered at " + doneAt / 20.0 + " s, set out once it was open for " + onward);
+        println("question 3 open at " + openAt / 20.0 + " s, answered at " + doneAt / 20.0 + " s, he stood in " + in + " as it opened, then cleared " + onward);
+        if (openAt >= 0 && doneAt >= 0 && onward.isEmpty()) {
+            // A room cleared only after the answer means the answer was given early; none at all means none was left.
+            long answered = LogTap.mark();
+            for (int t = 0; t < 1200 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning")); t++) {
+                ctx.waitTicks(1);
+            }
+            if (LogTap.since(answered).stream().noneMatch(l -> l.contains(CLEARED) && !l.contains(CLEARED + "Quiz ("))) {
+                println("nothing else was left to clear: not judged on this floor");
+                return false;
+            }
+        }
         if (openAt < 0) {
             failures.add("question 3 never opened");
         } else if (doneAt < 0) {
-            failures.add("the last answer was never given (set out after it opened for " + onward + ")");
+            failures.add("the last answer was never given");
         } else if (onward.isEmpty() || doneAt - openAt < LATE) {
-            failures.add("the last answer timed the route: set out for " + onward + " once it was open, answered "
+            failures.add("the last answer timed the route: cleared " + onward + " once it was open, answered "
                     + (doneAt - openAt) + " tick(s) after it opened");
         }
+        return true;
     }
 
     private static void println(String line) {
