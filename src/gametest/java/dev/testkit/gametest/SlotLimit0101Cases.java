@@ -120,6 +120,9 @@ final class SlotLimit0101Cases {
                 ctx.runOnClient(mc -> Mod.set("com.killer560.hub.invwalk.InventoryWalkConfig", "setEnabled", true));
             }
             for (int run = 1; run <= runs; run++) {
+                // Off the start node before its route is there: one he stands on starts at once.
+                GrimAutoRoutesTests.tpRel(ctx, 6.5, 9.5, 0f, 0f);
+                ctx.waitTicks(10);
                 int[] block = {15, F + 1, 7};
                 GrimAutoRoutesTests.setBlocks(ctx, Map.of(block, "minecraft:snow_block"));
                 JsonObject dig = GrimAutoRoutesTests.node("DUNGEON_BREAKER", 14, 6, 0f, 0f);
@@ -129,6 +132,7 @@ final class SlotLimit0101Cases {
                 GrimAutoRoutesTests.writeRoute(ctx, List.of(GrimAutoRoutesTests.ew(6, 6, 14, 6, true), dig,
                         GrimAutoRoutesTests.ew(14, 6, 14, 14, false)));
                 int before = corrections(ctx);
+                long mark = LogTap.mark();
                 ctx.runOnClient(mc -> {
                     mc.player.getInventory().setSelectedSlot(HYPERION);
                     mana(mc);
@@ -143,9 +147,14 @@ final class SlotLimit0101Cases {
                 }
                 if (act != null) {
                     st = ctx.computeOnClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundUseItemPacket, 0, HYPERION)
-                            .armedBy(() -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
+                            .armedBy(() -> act == SameTick.Act.USE ? GrimAutoRoutesTests.logHas(mark, "Breaker dig sent")
+                                    : (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
+                    // A warp waits for each of his clicks and changes: one in every tick would hold it for good.
+                    if (act != SameTick.Act.TP) {
+                        SameTick open = st;
+                        ctx.runOnClient(mc -> open.allow(act == SameTick.Act.USE ? 1 : 4));
+                    }
                 }
-                long mark = LogTap.mark();
                 GrimAutoRoutesTests.walkOnto(ctx, 6.5, 9.5, 6, 6);
                 Vec3 landed = GrimAutoRoutesTests.waitLanded(ctx, 14, 14, 200);
                 ctx.waitTicks(15);
@@ -153,7 +162,7 @@ final class SlotLimit0101Cases {
                 if (st != null) {
                     SameTick open = st;
                     ctx.runOnClient(mc -> open.close());
-                    report = " | " + st.report();
+                    report = ", met " + st.met() + " | " + st.report();
                 }
                 List<String> acts = ctx.computeOnClient(mc -> SlotLimiter.acts());
                 int refused = ctx.computeOnClient(mc -> SlotLimiter.refused());
@@ -167,10 +176,11 @@ final class SlotLimit0101Cases {
                 c.note(line);
                 check(!learns || run > 1 || refused > 0, "no slot change was put back (nothing tested): " + line);
                 check(GrimAutoRoutesTests.logHas(mark, "ETHERWARP acted"), "no route warp went (nothing tested): " + line);
+                check(landed != null, "the route did not reach its end: " + line);
                 if (act == null) {
                     check(acts.equals(List.of("use ASPECT_OF_THE_VOID", "dig DUNGEONBREAKER", "use ASPECT_OF_THE_VOID")),
                             "not two warps and a dig, each with its own item: " + line);
-                    check(landed != null && gone && told == 0, "the route did not run clean to its end: " + line);
+                    check(gone && told == 0, "the route did not run clean to its end: " + line);
                 }
                 if (st != null) {
                     check(st.done() > 0, act + " never went in (nothing tested): " + line);
@@ -311,8 +321,9 @@ final class SlotLimit0101Cases {
             boolean running = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning"));
             int before = corrections(ctx);
             Vec3 from = GrimAutoRoutesTests.relPos(ctx);
+            // Away from the near wall, at the floor.
             ctx.runOnClient(mc -> {
-                mc.player.setYRot(mc.player.getYRot());
+                mc.player.setYRot(mc.player.getYRot() + 180f);
                 mc.player.setXRot(20f);
             });
             ctx.waitTicks(3);
