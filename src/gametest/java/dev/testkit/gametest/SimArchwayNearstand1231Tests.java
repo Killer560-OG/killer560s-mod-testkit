@@ -13,8 +13,8 @@ import java.util.Map;
 
 /**
  * archway-nearstand-1231: his route's end in Archway, asked for the item it leaves while the full floor graph is not warm
- * yet (his Mac log 12:59:40): the quick graph only lands near the stand, on a ledge behind a wall. The item must still be
- * collected. His two places of the room on the floor (the quick graph's landings differ with the place).
+ * yet (his Mac log 12:59:40): the quick graph only lands near the stand, on a ledge behind a wall, and the full graph is
+ * warm 5 s later. The item must still be collected. His two places of the room on the floor (the quick graph's landings differ with the place).
  */
 public class SimArchwayNearstand1231Tests implements net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest {
 
@@ -253,11 +253,13 @@ public class SimArchwayNearstand1231Tests implements net.fabricmc.fabric.api.cli
         ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config("com.killer560.hub.autosecret.AutoSecretConfig"),
                 "setMissedSecrets", true));
         SimAutopilotTests.setMode(ctx, "SOLO", false);
-        // As at his run, made here and not left to timing: the quick graph warm, the full graph not begun.
+        // As at his run, made here and not left to timing: the quick graph warm, the full graph not begun until 100
+        // ticks after the first warp to the item.
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall(PATHS, "graphWarm"), 2400);
+        Object warmed = ctx.computeOnClient(mc -> getStatic(PATHS, "graph"));
         ctx.runOnClient(mc -> {
             setStatic(PATHS, "warmInFlight", true);
-            setStatic(PATHS, "graph", withColdFull(getStatic(PATHS, "graph")));
+            setStatic(PATHS, "graph", withColdFull(warmed));
         });
         long mark = LogTap.mark();
         if (!Boolean.TRUE.equals(ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "startAutopilot")))) {
@@ -265,11 +267,28 @@ public class SimArchwayNearstand1231Tests implements net.fabricmc.fabric.api.cli
             return;
         }
         boolean collected = false;
+        int asked = -1;
+        boolean released = false;
         for (int t = 0; t < 1600 && !collected; t++) {
-            ctx.runOnClient(mc -> setStatic(PATHS, "warmInFlight", true));
+            if (asked < 0 && LogTap.since(mark).stream()
+                    .anyMatch(l -> l.contains("[MissedSecrets] Archway: WARP for item 10,85,27"))) {
+                asked = t;
+            }
+            if (!released) {
+                boolean now = asked >= 0 && t - asked >= 100;
+                released = now;
+                ctx.runOnClient(mc -> {
+                    if (now) {
+                        setStatic(PATHS, "graph", warmed);
+                        System.out.println("[" + name + "] the full floor graph is warm now");
+                    }
+                    setStatic(PATHS, "warmInFlight", !now);
+                });
+            }
             ctx.waitTicks(1);
             collected = found(ctx) >= 3;
-            if (!(Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
+            // A run that gave the item up and ended is given until the graph is warm to change its mind.
+            if (released && !(Boolean) ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(AS, "isRunning"))) {
                 break;
             }
         }
