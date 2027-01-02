@@ -243,6 +243,16 @@ public class SimLeverGateTests implements FabricClientGameTest {
 
     private void caseGrassRuin(ClientGameTestContext ctx) {
         String room = "Grass Ruin";
+        // Secret chests appear only as the player comes near; put them all down at the build.
+        SimChestHook.placeAtBuild(ctx);
+        try {
+            grassRuin(ctx, room);
+        } finally {
+            SimChestHook.restore(ctx);
+        }
+    }
+
+    private void grassRuin(ClientGameTestContext ctx, String room) {
         build(ctx, room);
         // The way through: the middle of the window, two high from its floor.
         BlockPos low = capW(ctx, room, 37, 52, 10);
