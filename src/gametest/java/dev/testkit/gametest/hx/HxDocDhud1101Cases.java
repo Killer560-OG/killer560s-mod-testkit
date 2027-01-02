@@ -571,6 +571,19 @@ final class HxDocDhud1101Cases {
     static final String AWAIT = "autoroutes.AwaitEvents";
     static final String MEMORY = "autoroutes.RouteRunMemory";
 
+    /** The chest by the spawn. Its chunk is forced: an earlier case may have left him far off, and the door cases end
+     *  with "forceload remove all", so the setblock was refused ("That position is not loaded"). */
+    private static void chest(Session c) {
+        c.server().command("forceload add -417 -422");
+        c.server().command("setblock -417 151 -422 minecraft:chest");
+        c.server().command("tp @a -419.5 151 -419.5");
+    }
+
+    private static void noChest(Session c) {
+        c.server().command("setblock -417 151 -422 minecraft:air");
+        c.server().command("forceload remove -417 -422");
+    }
+
     private static void clickChest(Session c) {
         c.onClient(mc -> {
             net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
@@ -590,7 +603,7 @@ final class HxDocDhud1101Cases {
     }
 
     private static void lockedChest(Session c) {
-        c.server().command("setblock -417 151 -422 minecraft:chest");
+        chest(c);
         try {
             dungeon(c);
             c.waitUntil("the client sees the chest", mc -> mc.level.getBlockState(CHEST).getBlock() == net.minecraft.world.level.block.Blocks.CHEST, 60);
@@ -619,7 +632,7 @@ final class HxDocDhud1101Cases {
             c.note("click counted " + afterClick + "; forged locked line: still counted " + afterForged + "; Hypixel's: "
                     + "counted " + afterLocked + "; late line: still counted " + late);
         } finally {
-            c.server().command("setblock -417 151 -422 minecraft:air");
+            noChest(c);
             run(c, () -> Mod.staticCall(MEMORY, "reset"));
         }
     }
@@ -639,7 +652,7 @@ final class HxDocDhud1101Cases {
 
     /** mode 0: an item secret near a chest clicked long ago counts, loot beside it still does not; 1: loot right after a click does not; 2: a world change empties the list. */
     private static void awaitWindow(Session c, int mode) {
-        c.server().command("setblock -417 151 -422 minecraft:chest");
+        chest(c);
         try {
             dungeon(c);
             c.waitUntil("the client sees the chest", mc -> mc.level.getBlockState(CHEST).getBlock() == net.minecraft.world.level.block.Blocks.CHEST, 60);
@@ -679,13 +692,13 @@ final class HxDocDhud1101Cases {
                     item(mc, "Decoy", -416.5, 151, -420.5, maxId + 2002)));
             c.check(stale == null, "after a world change no chest is remembered: " + stale);
         } finally {
-            c.server().command("setblock -417 151 -422 minecraft:air");
+            noChest(c);
             run(c, () -> Mod.staticCall(MEMORY, "reset"));
         }
     }
 
     private static void chestDrop(Session c) {
-        c.server().command("setblock -417 151 -422 minecraft:chest");
+        chest(c);
         try {
             dungeon(c);
             c.waitUntil("the client sees the chest", mc -> mc.level.getBlockState(CHEST).getBlock() == net.minecraft.world.level.block.Blocks.CHEST, 60);
@@ -717,7 +730,7 @@ final class HxDocDhud1101Cases {
             c.note("before click: " + before + "; new beside the chest: " + drop + "; older: " + older + "; far: " + far
                     + "; Rotten Flesh: " + junk);
         } finally {
-            c.server().command("setblock -417 151 -422 minecraft:air");
+            noChest(c);
             run(c, () -> Mod.staticCall(MEMORY, "reset"));
         }
     }

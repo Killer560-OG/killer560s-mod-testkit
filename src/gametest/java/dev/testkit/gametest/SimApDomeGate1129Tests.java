@@ -45,7 +45,7 @@ public class SimApDomeGate1129Tests implements FabricClientGameTest {
     private static final String OUT_ROOM = "Long Hall";
     private static final int BARRIER_TICKS = 25;
     private static final int MAX_FAILS_IN_BARRIER = 1;
-    private static final int MAX_AFTER_AIR = 6;
+    private static final int MAX_AFTER_AIR = 2;
 
     @Override
     public void runTest(ClientGameTestContext ctx) {

@@ -73,7 +73,7 @@ final class HxSameTick1105Cases {
     /** He faces a NoAI zombie two blocks ahead (his ATTACK target). */
     static void zombie(Session c) {
         c.onClient(mc -> {
-            mc.player.setYRot(0f);
+            mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(-mc.player.getYRot())); // south, without unwinding the running yaw (AimModulo360)
             mc.player.setXRot(0f);
             return null;
         });
