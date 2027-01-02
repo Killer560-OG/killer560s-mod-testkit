@@ -33,6 +33,7 @@ import java.util.Map;
  *   <li>oneslot*: a warp, a breaker node and a warp; oneslot-map*: an Interactive Map trip. Every warp goes with the Aspect of
  *       the Void and every dig with the Dungeonbreaker in the server's hand, not with the mana sword.</li>
  *   <li>owntp*: his own teleport is still unanswered as the route starts: the first warp goes after it.</li>
+ *   <li>nolimit: beside no such mod, a hand changed after the server alone was told the sword is no refused change.</li>
  *   <li>clickup: his own teleport between two nodes, its button already up, is not a server correction.</li>
  * </ul>
  */
@@ -55,6 +56,7 @@ final class SlotLimit0101Cases {
             s.test("62-argrim-0101-owntp-" + ping, c -> ownTeleport(c, ping));
         }
         s.test("62-argrim-0101-clickup", SlotLimit0101Cases::clickUp);
+        s.test("62-argrim-0101-nolimit", SlotLimit0101Cases::noLimit);
         Pairs1222.both(s, "62-argrim-0101-oneslot-same-second", c -> route(c, 160, null, 2));
         for (SameTick.Act act : new SameTick.Act[]{SameTick.Act.USE, SameTick.Act.ATTACK, SameTick.Act.SWAP,
                 SameTick.Act.OPEN_CLICK, SameTick.Act.TP}) {
@@ -257,6 +259,53 @@ final class SlotLimit0101Cases {
             check(landed != null && told == 0, "the trip did not run clean to its end: " + line);
         } finally {
             done(c);
+        }
+    }
+
+    private static void noLimit(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        ready(c, 40);
+        forget(ctx);
+        try {
+            GrimAutoRoutesTests.tpRel(ctx, 14.5, 14.5, 0f, 90f);
+            ctx.runOnClient(mc -> {
+                Mod.staticCall("playerstats.PlayerStatsFeature", "resetManaReading");
+                mc.player.getInventory().setSelectedSlot(0);
+            });
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                SlotLimiter.start(mc, false);
+                nextStart(() -> {
+                    ModUnderTest.staticCall("com.killer560.hub.util.HotbarSelect", "tellServerOnly",
+                            new Class<?>[]{invoker(), net.minecraft.client.player.LocalPlayer.class, int.class},
+                            new Object[]{mc.gameMode, mc.player, HYPERION});
+                    mc.player.getInventory().setSelectedSlot(HYPERION);
+                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                });
+            });
+            ctx.waitTicks(10);
+            List<String> acts = ctx.computeOnClient(mc -> SlotLimiter.acts());
+            boolean limited;
+            try {
+                limited = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.util.HotbarSelect", "oneATick"));
+            } catch (RuntimeException | Error e) {
+                limited = false; // a jar before it
+            }
+            String line = acts + ", taken for a client of one slot change a tick " + limited;
+            System.out.println("[62-argrim-0101-nolimit] " + line);
+            c.note(line);
+            check(acts.equals(List.of("use HYPERION")), "nothing tested: " + line);
+            check(!limited, "a change that went through was called refused: " + line);
+        } finally {
+            done(c);
+        }
+    }
+
+    private static Class<?> invoker() {
+        try {
+            return Class.forName("com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker");
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException(e);
         }
     }
 
