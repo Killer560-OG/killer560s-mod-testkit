@@ -6,6 +6,7 @@
 	"client": [
 		"AccessorConnection",
 		"MixinClickEater",
+		"MixinSlotLimiter",
 		"MixinClientCommonPacketListener",
 		"MixinClientGameTestRunner",
 		"MixinClientLevelAmbient",

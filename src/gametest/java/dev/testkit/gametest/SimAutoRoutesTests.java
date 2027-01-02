@@ -169,6 +169,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "96-ar-1231-batchunk",
             // awaitbat-1202: a bat meeting an await does not leave a chest Secret Aura picked; no wait when none is pending
             "96-ar-1202-awaitbat-race", "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending",
+            "96-ar-1231-spentbat",
             // crypt-aim (2026-10-15): a Spirit Sceptre crypt node aims at each crypt mob, two uses each
             "96-ar-1015-cryptaim",
             // crypt-again: a crypt node run a second time after its kill holds nothing; his Crypt room's undead is reachable
@@ -257,6 +258,8 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             "1227-ar-repair-aside",
             // warp-held-replan-1228: his Slime pair behind a BOOM, no way round until the wall is blown
             "1228-ar-nolook-boom", "1229-ar-crusher-replan",
+            "0101-ar-ownfloor-stairs", "0101-ar-ownfloor-wizard", "0101-ar-ownfloor-railtrack",
+            "0101-ar-ownfloor-cathedral", "0101-ar-ownfloor-burst",
             "1230-ar-cryptreach-path", "1230-ar-cryptreach-leave"};
 
     /** Relative feet height of the arena floor's top (the room's own spawn height). */
@@ -499,6 +502,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-1231-batchunk" -> SimBatChunkCases.batChunk(ctx);
                         case "96-ar-1202-awaitbat-race" -> caseAwaitBat(ctx, true);
                         case "96-ar-1202-awaitbat-batonly", "96-ar-1202-awaitbat-nopending" -> caseAwaitBat(ctx, false);
+                        case "96-ar-1231-spentbat" -> ArSpentBat1231Cases.spentBat(ctx);
                         case "96-ar-1017-bridges" -> caseBridges(ctx);
                         case "1018-ar-keyspot-empty" -> caseKeySpotEmpty(ctx);
                         case "1122-ar-steporder" -> caseStepOrder(ctx);
@@ -555,6 +559,11 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "1230-ar-cryptreach-path" -> SimArCryptReach1230.run(ctx, true);
                         case "1230-ar-cryptreach-leave" -> SimArCryptReach1230.run(ctx, false);
                         case "1229-ar-crusher-replan" -> caseCrusherReplan(ctx);
+                        case "0101-ar-ownfloor-stairs" -> SimArOwnFloor0101.run(ctx, "stairs");
+                        case "0101-ar-ownfloor-wizard" -> SimArOwnFloor0101.run(ctx, "wizard");
+                        case "0101-ar-ownfloor-railtrack" -> SimArOwnFloor0101.run(ctx, "railtrack");
+                        case "0101-ar-ownfloor-cathedral" -> SimArOwnFloor0101.run(ctx, "cathedral");
+                        case "0101-ar-ownfloor-burst" -> SimArOwnFloor0101.run(ctx, "burst");
                         case "1225-ar-nolook-spider" -> caseNoLook(ctx, "Spider", NOLOOK_SPIDER, null);
                         case "1225-ar-nolook-unloaded" -> caseNoLook(ctx, "Archway", NOLOOK_ARCHWAY, new int[]{55, 82, 16});
                         case "96-ar-1017-mimicaim" -> caseMimicAim(ctx);
@@ -8721,7 +8730,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
         ctx.waitTicks(20);
     }
 
-    private static BlockPos real(Object frame, int x, int y, int z) {
+    static BlockPos real(Object frame, int x, int y, int z) {
         return (BlockPos) ModUnderTest.staticCall(COORDS, "toRealBlock", new Class<?>[]{frame.getClass(), BlockPos.class},
                 new Object[]{frame, new BlockPos(x, y, z)});
     }

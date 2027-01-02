@@ -470,6 +470,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
+            DigFloor1231Cases.register(s); // a warp stacked on a breaker that digs his floor (62-argrim-1231-digfloor*)
             s.test("62-argrim-1216-same-linger-use", GrimAutoRoutesTests::caseLingerSameUse); // audit-ap3b-1216 #1
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
             s.test("62-argrim-1127-breakerfall-lag", c -> caseBreakerFallLag(c, 150, 0));
@@ -1099,7 +1100,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             ArPlainHop1230Cases.register(s); // a path's short hops without sneak (62-argrim-1230-plainhop*)
+            AcFirstHop1231Cases.register(s); // a planned-ahead first warp aimed again after the settle (62-argrim-1231-firsthop*)
             F2Corrections1231Cases.register(s); // his 12-31 F2 corrections (62-argrim-1231-shorthop, -lateack)
+            SlotLimit0101Cases.register(s); // one slot change a tick, his own teleport at the start (62-argrim-0101-oneslot*, -owntp*, -clickup)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             TeleportFall0101Cases.register(s); // a small teleport up he falls back from (62-argrim-0101-tpfall*)
@@ -10319,6 +10322,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /** Auto Charge is asked to charge (its settings and place say so) and holds back only because he refused it. */
+    private static boolean refusedWhileWanted(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.get("zpew.ZeroPingEtherwarpConfig",
+                "wantsAutoCharge")) && Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.field("blink.BlinkCharge", "autoRefused")));
+    }
+
     private static void chargeKeyPress(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE));
         ctx.waitTicks(2);
@@ -10350,8 +10359,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean offNow = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
             ctx.waitTicks(60);
             boolean stuckOn = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            boolean asked = refusedWhileWanted(ctx);
             ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
             ctx.waitTicks(60);
+            asked &= refusedWhileWanted(ctx);
             boolean stuckOff = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
             String why = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(CHARGE, "noBankReason")));
             // Leaving the dungeon clears the refusal; this arena's scoreboard is always a dungeon, so the flag is cleared here.
@@ -10375,6 +10386,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(taken && offNow, "his Charge key did not take Auto Charge's charge over and switch it off");
             check(stuckOn, "Auto Charge started again after his key refused it (Blink on)");
             check(stuckOff, "Auto Charge started again after his key refused it, once the card went off");
+            check(asked, "Auto Charge stayed off without being wanted and refused: nothing shows it refused");
             check(why.contains("switched off by your Charge key"), "the log reason does not name the refusal: " + why);
             check(!blinkCardOn(ctx) && again && bank1 > 0, "Auto Charge did not charge with the card off after the refusal "
                     + "was cleared");
@@ -22578,7 +22590,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** The mod's own plain (no sneak) teleports logged since {@code mark}: its short hops use one when it lands just as well. */
-    private static int plainWarps(long mark) {
+    static int plainWarps(long mark) {
         return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")
                 || l.contains("| plain teleport, no sneak")).count();
     }
@@ -22878,6 +22890,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});
+            // The last case may have ended on a start tile: its route counts as just finished until he steps off it, and
+            // the next case's node under him would stay latched. Keys it left held are let go too.
+            ModUnderTest.staticCall(EXECUTOR, "clearJustFinished", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall(EXECUTOR, "clearStoppedByUser", new Class<?>[]{}, new Object[]{});
+            net.minecraft.client.KeyMapping.releaseAll();
             mc.player.getInventory().setSelectedSlot(3);
             ModUnderTest.auraTurns();
         });
