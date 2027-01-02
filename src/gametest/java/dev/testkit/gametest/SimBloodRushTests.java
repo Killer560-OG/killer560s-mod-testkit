@@ -78,6 +78,7 @@ public class SimBloodRushTests implements FabricClientGameTest {
     private static final String SW = "com.killer560.hub.secretwaypoints.SecretWaypointsFeature";
     static final String PATHCACHE = "1104-bloodrush-pathcache";
     static final String TABLE = "1113-bloodrush-table";
+    static final String RESENT = "1231-bloodrush-resent";
     private static final String BR = "com.killer560.hub.bloodrush.BloodRushHelperFeature";
     private static final String BR_CFG = "com.killer560.hub.bloodrush.BloodRushConfig";
     static final String BR_DATA = "com.killer560.hub.bloodrush.BloodRushData";
@@ -99,7 +100,7 @@ public class SimBloodRushTests implements FabricClientGameTest {
             return;
         }
         List<String> failed = new ArrayList<>();
-        for (String name : List.of(SPLIT, RUSH, SPOTS, OFF, KNOWN, RENUMBER, MAP_RENUMBER, HIDE, PATHCACHE, TABLE, PATHONLY)) {
+        for (String name : List.of(SPLIT, RUSH, SPOTS, OFF, KNOWN, RENUMBER, MAP_RENUMBER, HIDE, PATHCACHE, TABLE, PATHONLY, RESENT)) {
             if (Scenario.skip(name)) {
                 continue;
             }
@@ -188,6 +189,13 @@ public class SimBloodRushTests implements FabricClientGameTest {
                             break;
                         }
                         facts.add("floor " + attempt + ": no usable side room or key room, new floor");
+                    }
+                } else if (name.equals(RESENT)) {
+                    for (int attempt = 1; attempt <= 6; attempt++) {
+                        if (!SimMobFloorTests.buildMobFloor(ctx, problems, facts) || resent(ctx, problems, facts) || attempt == 6) {
+                            break;
+                        }
+                        facts.add("floor " + attempt + ": no key room with a box and a mob in view, new floor");
                     }
                 } else if (name.equals(HIDE)) {
                     if (SimMobFloorTests.buildMobFloor(ctx, problems, facts)) {
@@ -456,6 +464,79 @@ public class SimBloodRushTests implements FabricClientGameTest {
      * with All Rooms ON at least one of those same rooms draws boxes (control: they had boxes to show). Returns false when
      * the floor has no usable key room or no side room with boxes, so the caller builds another.
      */
+    /** The room's starred mobs sent a second time under their ids, as Hypixel does after a warp in: none of them may read as killed. */
+    private static boolean resent(ClientGameTestContext ctx, List<String> problems, List<String> facts) {
+        rushSettings(ctx);
+        ctx.waitTicks(20);
+        @SuppressWarnings("unchecked")
+        List<String> keyRooms = ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(SIM_FLOOR, "keyRoomsForTest"));
+        String room = boxRoom(ctx, keyRooms);
+        if (room == null) {
+            return false;
+        }
+        double[] land = serverStarredIn(ctx, room).get(0);
+        SimMobFloorTests.teleport(ctx, land[0], land[1], land[2]);
+        ctx.waitTicks(60);
+        int r = ctx.computeOnClient(mc -> roomAndTile(room)[0]);
+        List<String> before = mobLines(ctx, r);
+        List<Integer> ids = before.stream().filter(l -> l.contains("dead=false entity=alive")).map(l -> Integer.parseInt(l.split(" ")[0])).toList();
+        if (ids.isEmpty()) {
+            facts.add(room + ": no live mob tracked " + before);
+            return false;
+        }
+        int sent = ctx.computeOnClient(mc -> {
+            int n = 0;
+            for (int id : ids) {
+                Entity mob = mc.level.getEntity(id);
+                if (!(mob instanceof net.minecraft.world.entity.LivingEntity live) || live.isDeadOrDying() || mob instanceof net.minecraft.world.entity.player.Player) {
+                    continue;
+                }
+                for (Entity tag : mc.level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class, mob.getBoundingBox().inflate(0.6, 3.5, 0.6))) {
+                    Resent.twice(mc, tag);
+                }
+                Resent.twice(mc, mob);
+                n++;
+            }
+            return n;
+        });
+        if (sent == 0) {
+            facts.add(room + ": its mobs are all player models");
+            return false;
+        }
+        List<String> wrong = new ArrayList<>();
+        for (int i = 1; i <= 12; i++) {
+            ctx.waitTicks(1);
+            int tick = i;
+            mobLines(ctx, r).stream().filter(l -> ids.contains(Integer.parseInt(l.split(" ")[0])) && l.contains("dead=true"))
+                    .forEach(l -> wrong.add("+" + tick + " " + l));
+        }
+        // A mob really gone near him must still count as killed, or the case above would pass on a helper that never notices.
+        int gone = ctx.computeOnClient(mc -> {
+            for (int id : ids) {
+                if (mc.level.getEntity(id) != null) {
+                    mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED);
+                    return id;
+                }
+            }
+            return -1;
+        });
+        ctx.waitTicks(5);
+        boolean counted = mobLines(ctx, r).stream().anyMatch(l -> l.startsWith(gone + " dead=true"));
+        facts.add(room + ": " + sent + " of " + ids.size() + " live mobs sent twice, read as killed " + wrong.size() + " times; one really gone read as killed " + counted);
+        if (!wrong.isEmpty()) {
+            problems.add("live mobs sent twice read as killed: " + wrong);
+        }
+        if (!counted) {
+            problems.add("mob " + gone + " was taken out of the world next to him and not read as killed: " + mobLines(ctx, r));
+        }
+        return true;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> mobLines(ClientGameTestContext ctx, int room) {
+        return ctx.computeOnClient(mc -> (List<String>) ModUnderTest.staticCall(BR, "mobsForTest", new Class<?>[]{int.class}, new Object[]{room}));
+    }
+
     private static boolean pathOnly(ClientGameTestContext ctx, List<String> problems, List<String> facts) {
         rushSettings(ctx);
         ctx.waitTicks(20);

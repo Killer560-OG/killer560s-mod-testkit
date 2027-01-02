@@ -44,6 +44,8 @@ public final class PacketTrace {
 
     /** Two minutes of ticks. */
     public static final int MAX_TICKS = 2400;
+    /** Teleports (setbacks too) the server sent this client since it started. Always counted. */
+    public static volatile int teleportsIn;
 
     private static final List<Tick> ticks = new ArrayList<>();
 
@@ -52,6 +54,8 @@ public final class PacketTrace {
     /** Every serverbound packet object, as it is handed to the connection (null = none). For a scenario that must
      *  read a packet's FIELDS (a use packet's rotation, a move packet's position), which the name trace drops. */
     public static volatile java.util.function.Consumer<Packet<?>> tap;
+    /** Every packet as it is written to the channel, on the network thread: the order the server gets. */
+    public static volatile java.util.function.Consumer<Packet<?>> wire;
     /** Every clientbound packet object as the connection's own handler receives it (network thread, after
      *  {@link Latency}'s delay), null = none. For a scenario that must read an inbound packet's fields (a teleport's
      *  target). Added for the zpew campaign, 2026-10-27. */
@@ -155,6 +159,9 @@ public final class PacketTrace {
 
     /** From the connection, for every packet its handler receives. */
     public static void onReceived(Packet<?> packet) {
+        if (packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket) {
+            teleportsIn++;
+        }
         java.util.function.Consumer<Packet<?>> t = inTap;
         if (t != null && packet.type().flow() == PacketFlow.CLIENTBOUND) {
             t.accept(packet);

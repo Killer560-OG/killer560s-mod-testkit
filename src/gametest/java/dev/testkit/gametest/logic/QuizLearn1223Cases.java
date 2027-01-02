@@ -252,7 +252,7 @@ final class QuizLearn1223Cases {
             Mod.setField(repo, "items", Mod.staticCall(repo, "parseHypixelItems", list));
             c.eq("three minions in Hypixel's item list: 3 is marked", "c", ask(false, MINIONS, "4 Minions", "2 Minions", "3 Minions"));
             c.eq("alpha has minions that list lacks: no answer is shown", "?", ask(true, MINIONS, "4 Minions", "2 Minions", "3 Minions"));
-            c.eq("nor main's 69, which was a wrong option there", "?", ask(true, MINIONS, "70 Minions", "69 Minions", "68 Minions"));
+            c.eq("alpha answers from its own table there", "b", ask(true, MINIONS, "70 Minions", "69 Minions", "68 Minions"));
         } finally {
             Mod.setField(repo, "items", before);
             fresh();

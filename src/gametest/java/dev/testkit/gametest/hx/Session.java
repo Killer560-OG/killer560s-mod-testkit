@@ -171,6 +171,7 @@ public final class Session {
                 leaveDungeon(ctx);
                 setup.build(server, session);
                 ctx.waitTicks(40);
+                Scenario.settle(ctx);
                 body.run(session);
                 leaveDungeon(ctx);
                 if (session.passed + session.failed == 0) {
@@ -209,6 +210,7 @@ public final class Session {
             return;
         }
         ctx.runOnClient(mc -> {
+            ModUnderTest.auraTurns();
             Mod.staticCall("secrets.DungeonState", "simBossEnds");
             Mod.staticCall("secrets.DungeonState", "setRoomSim", false);
             if ((Boolean) Mod.staticCall("secrets.DungeonState", "isSimOverrideActive")) {
