@@ -124,8 +124,29 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
             }
         } else if (replans != 0 || PacketWatch.itemUses() != 1) {
             failures.add("the first warp was thrown away and planned again: " + line);
-        } else if (firstUse > 2) {
-            failures.add("the first warp went late: " + line);
+        } else {
+            // The same hop from the same spot, planned from exactly there: the warp must go on the same tick.
+            place(ctx, stood);
+            Object[] exact = ctx.computeOnClient(mc -> look(stood, stood, goal, Kind.PLAIN, name, true));
+            if (exact == null) {
+                failures.add("setup: no look planned from where he stands: " + line);
+                return;
+            }
+            AtomicReference<String> again = new AtomicReference<>();
+            PacketWatch.start();
+            ctx.runOnClient(mc -> go(stood, goal, (Float) exact[1], (Float) exact[2], again));
+            int control = -1;
+            for (int t = 1; t <= 100 && again.get() == null; t++) {
+                ctx.waitTicks(1);
+                if (control < 0 && PacketWatch.itemUses() > 0) {
+                    control = t;
+                }
+            }
+            PacketWatch.stop();
+            System.out.println("[" + name + "] first warp on tick " + firstUse + ", planned from the exact spot tick " + control);
+            if (control < 0 || firstUse > control) {
+                failures.add("the first warp went late, exact spot tick " + control + ": " + line);
+            }
         }
     }
 

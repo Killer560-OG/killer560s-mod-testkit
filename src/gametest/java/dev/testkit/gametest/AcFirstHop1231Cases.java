@@ -7,8 +7,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -38,31 +38,31 @@ final class AcFirstHop1231Cases {
         boolean hits = act == SameTick.Act.ATTACK;
         GrimAutoRoutesTests.resetRoutes(ctx);
         GrimAutoRoutesTests.arena(ctx, false);
-        // The sim case's two posts: rows 11 and 17 of the arena, columns 14 and 15, him in block (15, 8).
-        Map<int[], String> posts = new LinkedHashMap<>();
-        Map<int[], String> gone = new LinkedHashMap<>();
-        for (int y = f; y <= f + 1; y++) {
-            int[][] cells = {{14, y, 8 + SimAcFirstHop1231Tests.POST_NEAR}, {15, y, 8 + SimAcFirstHop1231Tests.POST_FAR}};
-            for (int[] cell : cells) {
-                posts.put(cell, "minecraft:stone");
-                gone.put(cell, "minecraft:air");
-            }
+        // The sim case's two posts and stand, in world directions round the arena's middle.
+        BlockPos base = ctx.computeOnClient(mc -> realBlock(15, f, 15)).offset(0, 0, -6);
+        List<BlockPos> posts = new ArrayList<>();
+        for (int y = 0; y <= 1; y++) {
+            posts.add(base.offset(-1, y, SimAcFirstHop1231Tests.POST_NEAR));
+            posts.add(base.offset(0, y, SimAcFirstHop1231Tests.POST_FAR));
         }
         SameTick st = null;
         try {
-            GrimAutoRoutesTests.setBlocks(ctx, posts);
+            blocks(c, posts, "minecraft:stone");
+            ctx.waitFor(mc -> posts.stream().allMatch(p -> !mc.level.getBlockState(p).isAir()), 100);
             ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             ctx.waitTicks(20);
-            double[] fit = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.slit((dx, dz) -> real(15 + dx, f, 8 + dz),
-                    d -> realBlock(14, f - 1, 8 + d), "62-argrim-1231-firsthop"));
+            double[] fit = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.slit(
+                    (dx, dz) -> new Vec3(base.getX() + dx, base.getY(), base.getZ() + dz),
+                    d -> base.offset(-1, -1, d), "62-argrim-1231-firsthop"));
             check(fit != null, "setup: no stand behind the posts where only the fine aim sees the block");
-            GrimAutoRoutesTests.tpRel(ctx, 15 + fit[0], 8 + fit[1], 0f, 0f);
+            Vec3 spot = new Vec3(base.getX() + fit[0], base.getY(), base.getZ() + fit[1]);
+            c.server().command(String.format(java.util.Locale.ROOT, "tp @a %.4f %.1f %.4f", spot.x, spot.y, spot.z));
+            ctx.waitFor(mc -> mc.player.onGround() && mc.player.position().distanceTo(spot) < 0.1, 100);
             ctx.waitTicks(20);
             Vec3 at = ctx.computeOnClient(mc -> mc.player.position());
             Vec3 from = at.add(0, 0.05, 0);
             Object[] way = ctx.computeOnClient(mc -> SimAcFirstHop1231Tests.look(at, from,
-                    realBlock(14, f - 1, 8 + (int) fit[2]), SimAcFirstHop1231Tests.Kind.SETTLE, "62-argrim-1231-firsthop",
-                    true));
+                    base.offset(-1, -1, (int) fit[2]), SimAcFirstHop1231Tests.Kind.SETTLE, "62-argrim-1231-firsthop", true));
             check(way != null, "setup: where he was put is not the stand that fits");
             Vec3 planFrom = from;
             Vec3 stood = at;
@@ -130,14 +130,14 @@ final class AcFirstHop1231Cases {
             if (hits) {
                 c.server().command("kill @e[tag=firsthophit]");
             }
-            GrimAutoRoutesTests.setBlocks(ctx, gone);
+            blocks(c, posts, "minecraft:air");
         }
     }
 
-    private static Vec3 real(double x, double y, double z) {
-        Object frame = ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current");
-        return (Vec3) ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords", "toReal",
-                new Class<?>[]{frame.getClass(), double.class, double.class, double.class}, new Object[]{frame, x, y, z});
+    private static void blocks(Session c, List<BlockPos> at, String block) {
+        for (BlockPos p : at) {
+            c.server().command("setblock " + p.getX() + " " + p.getY() + " " + p.getZ() + " " + block);
+        }
     }
 
     private static BlockPos realBlock(int x, int y, int z) {
