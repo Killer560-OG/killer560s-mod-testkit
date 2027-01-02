@@ -11958,6 +11958,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(at >= 0, "premise: he never stood on the node");
             check(unseen && use >= 0 && !held, "the warp over the missing chunk was held (use "
                     + (use < 0 ? "never sent" : (use - at) + " ticks after") + ")");
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                // Unmet, the teleports above ran on past both warps and the landing checks below would read that as the mod's.
+                dev.testkit.gametest.SameTick.premise(st.both() > 0, c.name() + ": no teleport of his met a warp (" + st.report() + ")");
+            }
             if (act == null || act == dev.testkit.gametest.SameTick.Act.TP) {
                 check(use - at <= 6, "the use took " + (use - at) + " ticks");
                 check(landed, "the warp never landed on (25,6)");
