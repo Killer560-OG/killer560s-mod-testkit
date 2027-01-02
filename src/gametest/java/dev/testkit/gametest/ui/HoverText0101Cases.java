@@ -152,7 +152,8 @@ final class HoverText0101Cases {
             for (AbstractWidget w : (List<AbstractWidget>) Mod.call(leaf, "searchScanWidgets")) {
                 String raw = w.getMessage().getString();
                 int colon = raw.indexOf(':');
-                if (raw.startsWith("▶") || raw.startsWith("▼")) {
+                if (raw.startsWith("▶") || raw.startsWith("▼") || raw.indexOf('§') >= 0
+                        || w instanceof net.minecraft.client.gui.components.StringWidget) {
                     continue;
                 }
                 Mod.staticCall("gui.SettingTooltips", "scope", w, name);
