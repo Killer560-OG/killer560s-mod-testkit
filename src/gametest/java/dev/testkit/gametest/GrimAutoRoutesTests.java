@@ -859,6 +859,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                         dev.testkit.gametest.SameTick.Act.SWAP, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, dev.testkit.gametest.SameTick.Act.TP)) {
                     s.test("62-argrim-1230-wayround-same-" + a.name().toLowerCase(Locale.ROOT).replace("_", ""), c -> GrimCrusherWaitCases.wayRound(c, a));
                 }
+                // levergate-1231: the ways past a lever's falling gate, with his own action in their ticks.
+                GrimGateWayCases.add(s);
+                CloseOrder1231Cases.register(s);
                 // mod arstuck-1125: his left click on a held warp sends it in its own tick, never as an attack.
                 CloseOrder1231Cases.register(s);
                 s.test("62-argrim-1125-heldclick", GrimAutoRoutesTests::caseHeldClick);
