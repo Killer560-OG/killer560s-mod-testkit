@@ -66,7 +66,7 @@ public class SimKeyDoorTests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME, R_MAP, R_SCAN, R_FALLBACK, R_NOKEY)) {
             return;
         }
         ModUnderTest.require("killer560smod");

@@ -43,8 +43,7 @@ public class SimDoorReopen1230Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank()
-                || (Scenario.skip(NAME) & Scenario.skip(R_REOPEN) & Scenario.skip(R_FALLING))) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME, R_REOPEN, R_FALLING)) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {

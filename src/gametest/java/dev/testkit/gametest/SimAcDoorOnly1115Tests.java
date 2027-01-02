@@ -42,7 +42,7 @@ public class SimAcDoorOnly1115Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME)) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME, R_NOKEY, R_FULL)) {
             return;
         }
         if (!dev.testkit.gametest.mod.Mod.isCheat()) {

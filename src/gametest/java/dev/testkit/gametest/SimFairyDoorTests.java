@@ -116,7 +116,8 @@ public class SimFairyDoorTests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // its 1104 row is what the nightly's sim slice names
-        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME) && Scenario.skip(R_RENUMBER)) {
+        if (System.getProperty("testkit.scenario", "").isBlank() || Scenario.skip(NAME, R_PREMISE, R_BEFORE, R_DRAWS, R_AVOIDS, R_MATE, R_OPENED,
+                R_SELF, R_WITHER, R_MAP_WITHER, R_RENUMBER)) {
             return;
         }
         ModUnderTest.require("killer560smod");

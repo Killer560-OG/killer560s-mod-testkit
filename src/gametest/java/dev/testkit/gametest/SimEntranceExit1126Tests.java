@@ -56,7 +56,7 @@ public class SimEntranceExit1126Tests implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        if (Scenario.skip(CASE)) {
+        if (Scenario.skip(CASE, COLD)) {
             return;
         }
         ModUnderTest.require("killer560smod");
