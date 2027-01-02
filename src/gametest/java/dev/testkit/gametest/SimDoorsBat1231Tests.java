@@ -180,6 +180,7 @@ public class SimDoorsBat1231Tests implements FabricClientGameTest {
         List<String> failures = new ArrayList<>();
         try {
             SimAutoRoutesTests.resetRoutes(ctx);
+            SimAutoRoutesTests.buildRoom(ctx, 0);   // run alone there is no world for the arena yet
             SimAutoRoutesTests.arena(ctx, false);
             SimAutoRoutesTests.giveHotbar(ctx);
             SimAutoRoutesTests.giveSlot(ctx, 4, "HYPERION");
