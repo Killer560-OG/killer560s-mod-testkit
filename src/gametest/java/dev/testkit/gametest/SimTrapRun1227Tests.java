@@ -63,7 +63,7 @@ public final class SimTrapRun1227Tests implements FabricClientGameTest {
     }
 
     /** Sets Burst Multi Break. @return what it was */
-    private static boolean burst(boolean on) {
+    static boolean burst(boolean on) {
         Object cfg = ModUnderTest.config("com.killer560.hub.dungeonextras.DungeonExtrasConfig");
         boolean was = (Boolean) ModUnderTest.call(cfg, "isBreakerAuraBurstMultiBreakRaw", new Class<?>[]{}, new Object[]{});
         ModUnderTest.set(cfg, "setBreakerAuraBurstMultiBreak", on);
