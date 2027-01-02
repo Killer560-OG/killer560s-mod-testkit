@@ -99,10 +99,9 @@ final class HxIcePath1223Cases {
             return;
         }
         hooked = true;
-        // After the mod's tick counter, before its default-phase handlers: where Auto Puzzles runs.
-        ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(
-                Identifier.fromNamespaceAndPath("killer560smod", "client_tick_count"), PHASE);
-        ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(PHASE, Event.DEFAULT_PHASE);
+        // After the mod's default-phase handlers, as Auto Puzzles runs after ActionGate: his click that waited a tick is queued again
+        // by then. Stepped ahead of it, the hit goes in that click's tick (GrimAC MultiActionsF).
+        ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, PHASE);
         ClientTickEvents.START_CLIENT_TICK.register(PHASE, mc -> {
             tickNo++;
             if (stage == Stage.OFF || mc.player == null) {
@@ -345,7 +344,8 @@ final class HxIcePath1223Cases {
                 int wait = hitTick < 0 || restTick < 0 ? -1 : hitTick - restTick;
                 c.note(String.format(Locale.ROOT, "leg %d (slot %d): ended at %s; %d hit(s), %d tick(s) after the silverfish's last position, drawn %.2f"
                         + " blocks short, it turned red %s", leg + 1, held, end, hits, wait, shortBy, red));
-                int most = (own == null || own == SameTick.Act.OPEN_CLICK ? 0 : HIS_FIRST) + AGAIN;
+                // A click of his at a block gets one turn of its own, then the hit: one click period (3) more.
+                int most = (own == null || own == SameTick.Act.OPEN_CLICK ? 0 : HIS_FIRST) + AGAIN + (own == SameTick.Act.USE_KEY ? 3 : 0);
                 onTime += wait > 0 ? 0 : 1;
                 String wrong = end != Stage.DONE ? "ended at " + end : hits != 1 ? hits + " hits, want 1"
                         : wait > most ? "the hit went " + wait + " tick(s) after the silverfish's last position (want " + most + " or less)"
