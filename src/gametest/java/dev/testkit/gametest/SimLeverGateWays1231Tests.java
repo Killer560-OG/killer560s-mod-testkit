@@ -53,6 +53,7 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
         ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "forceReload"));
         ctx.waitFor(mc -> (Boolean) ModUnderTest.staticCall("com.killer560.hub.roomsim.RoomLibrary", "isReady"), 2400);
         String before = SimAutoRoutesTests.room;
+        SimRouteSetup.settings(ctx);
         try {
             for (String room : rooms) {
                 Report.caseStarted(name(room));
@@ -70,6 +71,7 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
                 SuiteVerdict.finished(name(room));
             }
         } finally {
+            SimRouteSetup.restore(ctx);
             SimAutoRoutesTests.resetRoutes(ctx);
             SimAutoRoutesTests.room = before;
             SimMobFloorTests.leave(ctx);

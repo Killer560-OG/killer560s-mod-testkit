@@ -91,8 +91,47 @@ final class SimRouteSetup {
         return f.get(null);
     }
 
-    /** His 26.3 settings that the route depends on. */
+    private static final String[] CHANGED = {"com.killer560.hub.autoroutes.AutoRoutesConfig", "com.killer560.hub.cheatutils.CheatUtilsConfig",
+            "com.killer560.hub.zpew.ZeroPingEtherwarpConfig", "com.killer560.hub.autoclosechest.AutoCloseChestConfig"};
+    /** Each changed config's fields as they were before {@link #settings}. */
+    private static final java.util.Map<java.lang.reflect.Field, Object> BEFORE = new java.util.LinkedHashMap<>();
+
+    private static java.util.List<java.lang.reflect.Field> fields(Object config) {
+        return java.util.Arrays.stream(config.getClass().getDeclaredFields())
+                .filter(f -> !java.lang.reflect.Modifier.isStatic(f.getModifiers()) && !java.lang.reflect.Modifier.isFinal(f.getModifiers()))
+                .peek(f -> f.setAccessible(true)).toList();
+    }
+
+    /** Puts back what {@link #settings} changed: a later case in this client would dig in bursts and close its chests. */
+    static void restore(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            try {
+                for (String name : BEFORE.isEmpty() ? new String[0] : CHANGED) {
+                    Object config = ModUnderTest.config(name);
+                    for (var f : fields(config)) {
+                        if (BEFORE.containsKey(f)) f.set(config, BEFORE.get(f));
+                    }
+                    config.getClass().getMethod("save").invoke(config);
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            BEFORE.clear();
+        });
+    }
+
+    /** His 26.3 settings that the route depends on, until {@link #restore}. */
     static void settings(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            try {
+                for (String name : BEFORE.isEmpty() ? CHANGED : new String[0]) {
+                    Object config = ModUnderTest.config(name);
+                    for (var f : fields(config)) BEFORE.put(f, f.get(config));
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
         String ar = "com.killer560.hub.autoroutes.AutoRoutesConfig";
         SimAutoRoutesTests.setArEnum(ctx, "setCryptWeapon", "CryptWeapon", "HYPERION");
         SimAutoRoutesTests.setArEnum(ctx, "setBatWeapon", "CryptWeapon", "HYPERION");
