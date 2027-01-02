@@ -58,6 +58,8 @@ final class ArKeyItem0101Cases {
             });
             // His item, got where he stands before the route: beside both nodes, no wait has used it.
             forgetRunMemory(ctx);
+            // an earlier case's clicked chest at this spot would make the drop its loot
+            SimAutoRoutesTests.forgetChestClicks(ctx);
             tpRel(ctx, 12.5, 10.5, 0f, 30f);
             ctx.waitTicks(5);
             long before = LogTap.mark();
