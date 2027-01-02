@@ -115,11 +115,12 @@ public class SimAcFirstHop1231Tests implements FabricClientGameTest {
         if (LogTap.since(mark).stream().noneMatch(l -> l.contains("planned ahead"))) {
             failures.add("setup: the path planned ahead was never run: " + line);
         }
-        if (done.get() == null || BlockPos.containing(end).below().distManhattan(goal) > 1) {
+        if (kind != Kind.BLOCKED && (done.get() == null || BlockPos.containing(end).below().distManhattan(goal) > 1)) {
             failures.add("he did not get to the goal: " + line);
         }
         if (kind == Kind.BLOCKED) {
-            if (replans != 1) {
+            // No floor graph up here, so the new search may find no way: only that it was planned anew, nothing sent.
+            if (replans != 1 || PacketWatch.itemUses() != 0) {
                 failures.add("a landing out of sight was not planned again: " + line);
             }
         } else if (replans != 0 || PacketWatch.itemUses() != 1) {

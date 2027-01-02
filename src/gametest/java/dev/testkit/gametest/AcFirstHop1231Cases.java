@@ -76,9 +76,16 @@ final class AcFirstHop1231Cases {
             int replans = SimAcFirstHop1231Tests.replans(ctx);
             if (act != null) {
                 st = ctx.computeOnClient(mc -> {
+                    int[] seen = {-1};
                     SameTick t = SameTick.start(act, 1,
                             p -> p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket, 0, 4)
-                            .armedBy(() -> GrimAutoRoutesTests.logHas(m, "planned ahead"));
+                            .armedBy(() -> {
+                                // The warp goes two ticks after the path is taken up: his action starts in that one.
+                                if (seen[0] < 0 && GrimAutoRoutesTests.logHas(m, "planned ahead")) {
+                                    seen[0] = mc.player.tickCount;
+                                }
+                                return seen[0] >= 0 && mc.player.tickCount - seen[0] >= (act == SameTick.Act.USE ? 2 : 0);
+                            });
                     t.allow(act == SameTick.Act.USE ? 1 : 3);
                     return t;
                 });
