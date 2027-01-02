@@ -9,6 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -24,6 +25,8 @@ import java.util.Locale;
  *       Eyes, armed and armored mobs with real health on their tags, all dead to one light hit each.</li>
  *   <li><b>1231-sim-boomer-ring</b> - Move Around with four lit TNTs round him, 3 blocks each way: no single step gets
  *       farther from all of them, so he must walk out between two. Cheat jar only.</li>
+ *   <li><b>1231-sim-boomer-corner</b> - one lit TNT behind him and a pillar whose corner his box would clip on the
+ *       straight way out: he must not catch on it. Cheat jar only.</li>
  * </ul>
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -33,6 +36,7 @@ public class SimWatcherRemake1231Tests implements FabricClientGameTest {
     static final String HEIGHT = "1231-sim-watcher-height";
     static final String COUNT = "1231-sim-watcher-count";
     static final String RING = "1231-sim-boomer-ring";
+    static final String CORNER = "1231-sim-boomer-corner";
     private static final String BC_CFG = "com.killer560.hub.bloodcamp.BloodCampConfig";
     private static final String CAMP = "com.killer560.hub.roomsim.SimBloodCamp";
     private static final String DOORS = "com.killer560.hub.roomsim.SimDoors";
@@ -45,7 +49,7 @@ public class SimWatcherRemake1231Tests implements FabricClientGameTest {
             return;
         }
         List<String> failed = new ArrayList<>();
-        for (String name : List.of(DOOR, HEIGHT, COUNT, RING)) {
+        for (String name : List.of(DOOR, HEIGHT, COUNT, RING, CORNER)) {
             if (Scenario.skip(name)) {
                 continue;
             }
@@ -145,8 +149,8 @@ public class SimWatcherRemake1231Tests implements FabricClientGameTest {
             if (!punched || waited >= 10 || !greeted) problems.add("opening the blood door did not start the camp: " + facts);
             return;
         }
-        if (name.equals(RING)) {
-            ring(ctx, blood, problems, facts);
+        if (name.equals(RING) || name.equals(CORNER)) {
+            tnt(ctx, blood, name.equals(CORNER), problems, facts);
             return;
         }
         SimMobFloorTests.teleport(ctx, blood[0] + 4, blood[1], blood[2] + 4);
@@ -182,20 +186,28 @@ public class SimWatcherRemake1231Tests implements FabricClientGameTest {
         ModUnderTest.set(c, "setMoveAround", on);
     }
 
-    private static void ring(ClientGameTestContext ctx, double[] blood, List<String> problems, List<String> facts) {
+    private static void tnt(ClientGameTestContext ctx, double[] blood, boolean corner, List<String> problems, List<String> facts) {
         if (!ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.isCheat())) {
             facts.add("legit jar: no Move Around");
             return;
         }
         ctx.runOnClient(mc -> moveAround(true));
-        SimMobFloorTests.teleport(ctx, blood[0], blood[1], blood[2]);
+        // Corner: 0.1 inside his block's +z edge, so the pillar two blocks ahead catches only the side of his box.
+        int bx = (int) Math.floor(blood[0]), by = (int) Math.floor(blood[1]), bz = (int) Math.floor(blood[2]);
+        SimMobFloorTests.teleport(ctx, corner ? bx + 0.5 : blood[0], blood[1], corner ? bz + 0.9 : blood[2]);
         for (int i = 0; i < 40 && state(ctx)[0] < 0; i++) {
             ctx.waitTicks(1);
         }
         ctx.waitTicks(20); // before the first skull leaves (121): nothing else moves him
+        if (corner) {
+            SimBloodRushTests.onServer(ctx, (level, sp) -> level.setBlockAndUpdate(new BlockPos(bx + 2, by, bz + 1), Blocks.STONE.defaultBlockState())
+                    && level.setBlockAndUpdate(new BlockPos(bx + 2, by + 1, bz + 1), Blocks.STONE.defaultBlockState()));
+            ctx.runOnClient(mc -> mc.player.setYRot(-90f)); // W is exactly +x
+            ctx.waitTicks(5);
+        }
         List<Integer> ids = SimBloodRushTests.onServer(ctx, (level, sp) -> {
             List<Integer> out = new ArrayList<>();
-            for (int[] at : new int[][]{{3, 0}, {-3, 0}, {0, 3}, {0, -3}}) {
+            for (double[] at : corner ? new double[][]{{-1.5, 0}} : new double[][]{{3, 0}, {-3, 0}, {0, 3}, {0, -3}}) {
                 PrimedTnt t = new PrimedTnt(level, sp.getX() + at[0], sp.getY(), sp.getZ() + at[1], null);
                 t.setDeltaMovement(Vec3.ZERO);
                 t.setFuse(70);
@@ -224,7 +236,7 @@ public class SimWatcherRemake1231Tests implements FabricClientGameTest {
             }
         }
         facts.add("distance from each TNT as it went off: " + at);
-        if (at.size() != 4 || at.stream().anyMatch(d -> d < 5.5)) problems.add("Move Around stayed inside the ring of TNT: " + at);
+        if (at.size() != (corner ? 1 : 4) || at.stream().anyMatch(d -> d < 5.5)) problems.add("Move Around stayed in the blast: " + at);
     }
 
     @SuppressWarnings("unchecked")
