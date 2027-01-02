@@ -361,6 +361,11 @@ final class HxAuraClose1203Cases {
             if (act != null) {
                 st = c.onClient(mc -> {
                     SameTick t = SameTick.start(act, 1, p -> p instanceof ServerboundContainerClosePacket cc && cc.getContainerId() != 0, 4, 5);
+                    // He can only open his inventory with no window up: E over the chest's window closes it instead, and
+                    // swapping its screen out unclosed would leave the mod nothing on screen to close.
+                    if (act == SameTick.Act.OPEN_CLICK) {
+                        return t.noScreen();
+                    }
                     return act == SameTick.Act.ATTACK ? t.armedBy(() -> clickSent) : t; // the mod yields to his attack: it starts after the click
                 });
             }

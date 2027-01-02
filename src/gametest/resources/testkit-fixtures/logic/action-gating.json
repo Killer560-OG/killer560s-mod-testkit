@@ -316,14 +316,14 @@
     "id": "logic.npc-line",
     "kind": "chat",
     "payload": "[NPC] Aldous: The reward is in my chest.",
-    "source": {"file": "src/main/java/com/killer560/hub/roomsim/puzzles/SimQuizPuzzle.java", "line": 454, "anchor": "private static final List<UUID[]> NPC_IDS"},
+    "source": {"file": "src/main/java/com/killer560/hub/roomsim/puzzles/SimWeirdosPuzzle.java", "line": 210, "anchor": "player.sendSystemMessage(Component.literal(\"[NPC] \" + NAMES[index] + \": \" + line));"},
     "matches": [
       "dungeonextras.AutoDialogueFeature#NPC_LINE",
       "puzzlesolvers.WeirdosSolverFeature#NPC_LINE"
     ],
     "mode": "matches",
     "verifiedBy": "regex",
-    "notes": "\"[NPC] \" + WEIRDO_NAMES[i] + \": \" + line (SimQuizPuzzle.java:485, names at :98, line from WeirdosSolverFeature.java:66). AutoDialogue then runs the line's click command. WeirdosSolverFeature reads it with matches() since f40ec89 (WeirdosSolverFeature.java:130)."
+    "notes": "\"[NPC] \" + NAMES[i] + \": \" + line (SimWeirdosPuzzle.speak), line from WeirdosSolverFeature.java:66). AutoDialogue then runs the line's click command. WeirdosSolverFeature reads it with matches() since f40ec89 (WeirdosSolverFeature.java:130)."
   },
   {
     "id": "logic.simon-says-progress",

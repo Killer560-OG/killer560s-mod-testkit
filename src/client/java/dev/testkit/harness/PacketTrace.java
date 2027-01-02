@@ -44,6 +44,8 @@ public final class PacketTrace {
 
     /** Two minutes of ticks. */
     public static final int MAX_TICKS = 2400;
+    /** Teleports (setbacks too) the server sent this client since it started. Always counted. */
+    public static volatile int teleportsIn;
 
     private static final List<Tick> ticks = new ArrayList<>();
 
@@ -157,6 +159,9 @@ public final class PacketTrace {
 
     /** From the connection, for every packet its handler receives. */
     public static void onReceived(Packet<?> packet) {
+        if (packet instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket) {
+            teleportsIn++;
+        }
         java.util.function.Consumer<Packet<?>> t = inTap;
         if (t != null && packet.type().flow() == PacketFlow.CLIENTBOUND) {
             t.accept(packet);

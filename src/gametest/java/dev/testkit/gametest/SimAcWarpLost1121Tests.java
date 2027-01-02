@@ -149,6 +149,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
             t.printStackTrace(System.out);
         } finally {
             WarpDrop.dropAt = -1;
+            WarpDrop.plainToo = false;
             precompute(true);
             WarpDrop.oneLook = false;
             WarpDrop.unanswered = false;
@@ -249,6 +250,7 @@ public class SimAcWarpLost1121Tests implements FabricClientGameTest {
         // A precomputed trip can have one warp more or fewer than the one before it, and the drop is armed by
         // the count: every flight here is searched at the press.
         precompute(false);
+        WarpDrop.plainToo = true;
         // And only on the full graph: it has fewer warps than the quick one a flight may be measured on.
         SimAutoSecretOptimizeTests.awaitWarmGraph(ctx, name);
         for (int[] t : ctx.computeOnClient(SimEtherTicksTests::farthestRooms)) {

@@ -392,7 +392,8 @@ function Get-RunStamp([switch]$Inputs) {
     $s["arguments"] = (@($Scenario, $Suite, $Port, $Minecraft, $NoMod, $hidden, $ModUnderTest, $env:JAVA_HOME) + $Extra +
         @($cfg.Keys | Where-Object { $_ -ne "Source" } | Sort-Object | ForEach-Object { $cfg[$_] })) -join "|"
     $s["mod jar"] = @($jarList | ForEach-Object { (Get-FileHash $_).Hash }) -join "|"
-    $s["files named in -Extra"] = Get-Listing @($Extra | ForEach-Object { ($_ -replace '^[^=]*=', '') -split ',' } |
+    # Not the folder the run writes into: its own log made every whole-floor sim run Gradle again in its client slot.
+    $s["files named in -Extra"] = Get-Listing @($Extra | Where-Object { $_ -notmatch '^-PfullclearOut=' } | ForEach-Object { ($_ -replace '^[^=]*=', '') -split ',' } |
         Where-Object { $_ -and ([IO.File]::Exists($_) -or [IO.Directory]::Exists($_)) })
     $s["commit"] = [string](& git -C $here rev-parse HEAD)
     $s["changed files"] = @(& git -C $here -c core.quotePath=off --no-optional-locks status --porcelain -uall | ForEach-Object {
