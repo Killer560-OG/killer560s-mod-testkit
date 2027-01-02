@@ -556,6 +556,8 @@ public final class HxAbilities {
         double standY = hit.getY() + Math.max(1.0, Math.ceil(top));
         if (breakBack != null) {
             level.setBlockAndUpdate(breakRefusePos, breakBack);
+            // Ahead of the teleport: on Hypixel the block was back before the warp, and a level's own update goes at its tick's end.
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(level, breakRefusePos));
             breakBack = null;
             breakFirst = false;
             breakRefuse--;

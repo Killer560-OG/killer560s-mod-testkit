@@ -4453,6 +4453,24 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
+    /** {@link #startsDig} and the one swing behind it, which is the dig's and not his click in the air. */
+    private static java.util.function.Predicate<net.minecraft.network.protocol.Packet<?>> digAndItsSwing() {
+        net.minecraft.network.protocol.Packet<?>[] swing = new net.minecraft.network.protocol.Packet<?>[1];
+        boolean[] due = {false};
+        return p -> {
+            if (startsDig(p)) {
+                due[0] = true;
+                return true;
+            }
+            String name = p.getClass().getSimpleName();
+            if (due[0] && (name.contains("Punch") || name.contains("Swing"))) {
+                due[0] = false;
+                swing[0] = p;
+            }
+            return p == swing[0];
+        };
+    }
+
     private static boolean startsDig(net.minecraft.network.protocol.Packet<?> p) {
         return p instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket ap && ap.getAction()
                 == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK;
@@ -8784,7 +8802,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         c.hx().call("dungeon.breakRefuse", arg);
         JsonObject before = stats();
         long m = LogTap.mark();
-        dev.testkit.gametest.SameTick st = stuckAct(ctx, act, m, "waiting for the breaker block", GrimAutoRoutesTests::startsDig);
+        dev.testkit.gametest.SameTick st = stuckAct(ctx, act, m, "waiting for the breaker block", act == dev.testkit.gametest.SameTick.Act.ATTACK
+                ? digAndItsSwing() : GrimAutoRoutesTests::startsDig);
         try {
             startSampling(ctx);
             warpOnto(ctx, 6.5, 18.5, 6, 14);
