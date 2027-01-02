@@ -1021,7 +1021,7 @@ public class SimTttGaps1129Tests implements FabricClientGameTest {
     }
 
     /** The sim's own word: sent with the last click, he can be gone before the auto logs "game over". */
-    private static boolean tttWon(ClientGameTestContext ctx) {
+    static boolean tttWon(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(
                 "com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle", "isComplete"));
     }

@@ -1111,6 +1111,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             NightmareAura1231Cases.register(s); // his await-2 chest and essence at 150 ms (62-argrim-1231-nightmare*)
             PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
+            ArBreakerCharges0101Cases.register(s); // Auto Routes digs are counted (62-argrim-0101-brcount)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020
             s.test("62-argrim-1020-acbat", GrimAutoRoutesTests::caseAutoClearBat); // ac-1020
             // sceptre-onetap-seen-bat-1127: the Spirit Sceptre cast with his own action (or a second clearRoom) in the same ticks
@@ -20693,7 +20694,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * set_carried_item, and the usual warps; GrimAC must stay silent.
      */
     /** Dungeons Autopilot starts only once the run has (Mort's line): the arena has no Mort, so the test sets the flag. */
-    private static void runStartedForTest(boolean v) {
+    static void runStartedForTest(boolean v) {
         Class<?> wd;
         try {
             wd = Class.forName("com.killer560.hub.witherdoors.WitherDoorsFeature");
