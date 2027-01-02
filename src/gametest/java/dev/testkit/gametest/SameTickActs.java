@@ -36,6 +36,41 @@ public final class SameTickActs {
     private SameTickActs() {
     }
 
+    /** {@link #tries(Session, int, Runnable)}, three tries. */
+    public static void tries(Session c, Runnable row) {
+        tries(c, 3, row);
+    }
+
+    /**
+     * A same-tick row run again from its own setup when his action missed the feature's tick ({@link SameTick.PremiseError}),
+     * aimed by where the feature really sent. Any other failure ends it, and so does a flag on a try that missed; a try that
+     * met returns and its flags are the case's. Out of tries it fails as PREMISE with each try's ticks.
+     */
+    public static void tries(Session c, int max, Runnable row) {
+        StringBuilder log = new StringBuilder();
+        try {
+            for (int i = 1; ; i++) {
+                try {
+                    row.run();
+                    return;
+                } catch (SameTick.PremiseError e) {
+                    c.ctx().waitTicks(10);
+                    if (!c.scenario().flags().isEmpty()) {
+                        throw new AssertionError("[" + c.name() + "] anticheat flagged " + c.scenario().flags().size()
+                                + " time(s) on a try that missed: " + c.scenario().flags() + " | " + e.getMessage(), e);
+                    }
+                    log.append(" try ").append(i).append(": ").append(e.offsets).append(';');
+                    SameTick.premise(i < max, c.name() + ": never met in " + max + " tries;" + log + " last: " + e.getMessage());
+                    c.note("try " + i + " missed, setting up again: " + e.offsets + " | " + e.getMessage());
+                    System.out.println("[" + c.name() + "] try " + i + " missed, setting up again: " + e.offsets);
+                    SameTick.aimRetry(i);
+                }
+            }
+        } finally {
+            SameTick.aimRetry(0);
+        }
+    }
+
     /**
      * True on the first {@code n} client ticks of a stretch: {@code stretch} names the one running now, null outside. Six
      * stretches at most, so a feature that gives way each time still gets its turn.
@@ -195,7 +230,10 @@ public final class SameTickActs {
             close();
             c.note(what + " " + tick.report());
             String bad = worldVerdict(tick, what, holdsForUse);
-            c.check(bad == null, bad);
+            if (bad != null) {
+                SameTick.premise(!bad.contains("nothing tested") || bad.contains("the feature sent nothing"), bad);
+                c.check(false, bad);
+            }
         }
 
         /** A second run asked for in the feature's own ticks: at least {@code min} packets went, never two in one server tick. */

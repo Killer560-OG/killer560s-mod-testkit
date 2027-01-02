@@ -73,7 +73,7 @@ final class Ap3EdgeStep0101Cases {
         s.test("0101-ap3-edge-step", c -> run(c, null));
         for (SameTick.Act a : new SameTick.Act[]{SameTick.Act.USE_KEY, SameTick.Act.SWAP, SameTick.Act.ATTACK}) {
             s.test("0101-ap3-edge-step-same-" + (a == SameTick.Act.USE_KEY ? "use" : a.name().toLowerCase(Locale.ROOT)),
-                    c -> run(c, a));
+                    a != SameTick.Act.ATTACK ? c -> run(c, a) : c -> SameTickActs.tries(c, () -> run(c, a)));
         }
     }
 
@@ -161,8 +161,7 @@ final class Ap3EdgeStep0101Cases {
                 SameTick done = st;
                 st = null;
                 c.note("same tick " + done.report());
-                String why = done.verdict("edge jump", false);
-                c.check(why == null, why);
+                done.check("edge jump", false);
             }
             c.check(fired >= 3, "only " + fired + " start(s) entered the edge node's box: the ledge was not tested");
             c.check(missed.length() == 0, "the edge modifier did not jump from start(s)" + missed);
