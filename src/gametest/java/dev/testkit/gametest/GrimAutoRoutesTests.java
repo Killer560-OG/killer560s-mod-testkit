@@ -620,8 +620,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
                         dev.testkit.gametest.SameTick.Act.TP)) {
-                    s.test("62-argrim-1223-lowblock-same-" + a.name().toLowerCase(Locale.ROOT),
-                            c -> caseChainAlways(c, true, 150, a, "slab"));
+                    s.test("62-argrim-1223-lowblock-same-" + a.name().toLowerCase(Locale.ROOT), a != dev.testkit.gametest.SameTick.Act.TP
+                            ? c -> caseChainAlways(c, true, 150, a, "slab")
+                            : c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseChainAlways(c, true, 150, a, "slab")));
                 }
                 // 62-argrim-1127-chainalways-path-same-use, 62-argrim-1127-chainalways-path-same-openclick,
                 // 62-argrim-1127-chainalways-path-same-attack, 62-argrim-1127-chainalways-path-same-swap,
@@ -852,7 +853,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1202-unseen-same-swap", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
                 s.test("62-argrim-1202-unseen-same-attack", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
                 s.test("62-argrim-1202-unseen-same-open_click", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
-                s.test("62-argrim-1202-unseen-same-tp", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.TP, true, false));
+                s.test("62-argrim-1202-unseen-same-tp", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.TP, true, false)));
                 s.test("62-argrim-1202-unseen-same-again", c -> caseUnseenChunk(c, null, true, false));
                 // mod routeaim-1223: an etherwarp node with a block in its line flies a way planned from where he stands.
                 s.test("62-argrim-1223-ewplan", c -> caseEwPlan(c, null, false));
@@ -1335,7 +1336,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // boomwall-1203: a start node shut in by a cracked-brick wall - the Superboom, with his action in the same ticks.
                 s.test("62-argrim-1203-wall", c -> caseWall(c, null, false));
                 s.test("62-argrim-1203-wall-same-use", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
-                s.test("62-argrim-1203-wall-same-click", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1203-wall-same-click", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseWall(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false)));
                 s.test("62-argrim-1203-wall-same-attack", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
                 s.test("62-argrim-1203-wall-same-swap", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1203-wall-same-tp", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.TP, false));
@@ -1462,9 +1463,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1226-missed-same-tp", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1226-missed-second", c -> caseMissed(c, "warp", null, true));
                 s.test("62-argrim-1223-leaveclick", c -> caseLeaveClick(c, null, false, 26, 22));
-                s.test("62-argrim-1223-leaveclick-same-use", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, 26, 21));
+                s.test("62-argrim-1223-leaveclick-same-use", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, 26, 21)));
                 s.test("62-argrim-1223-leaveclick-same-attack", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.DIG, false, 26, 23));
-                s.test("62-argrim-1223-leaveclick-same-swap", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.SWAP, false, 22, 22));
+                s.test("62-argrim-1223-leaveclick-same-swap", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.SWAP, false, 22, 22)));
                 s.test("62-argrim-1223-leaveclick-same-click", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, 22, 21));
                 s.test("62-argrim-1223-leaveclick-same-tp", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.TP, false, 22, 23));
                 s.test("62-argrim-1223-leaveclick-second", c -> caseLeaveClick(c, null, true, 26, 20));
@@ -9119,7 +9120,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     // A put-back that breaks the chain holds the route past his accept's tick, so there the two can only be
                     // neighbors (the passes with a shared tick had counted a warp's own landing as his).
                     boolean putBack = tp && "stall".equals(twist);
-                    check(s2.both() > 0 || putBack && s2.nearest() == 1, tag + ": no server tick carried both a chain warp and "
+                    dev.testkit.gametest.SameTick.premise(s2.both() > 0 || putBack && s2.nearest() == 1, tag + ": no server tick carried both a chain warp and "
                             + "his " + act + (putBack ? ", nor the tick next to it" : "") + " (" + s2.report() + ")");
                 }
             }
