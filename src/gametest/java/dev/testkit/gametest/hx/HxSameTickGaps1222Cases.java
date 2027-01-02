@@ -163,6 +163,10 @@ final class HxSameTickGaps1222Cases {
         }
         c.ctx().waitTicks(5);
         int served = c.hx().events(mark, "use_block").size();
-        c.check(served >= 3, "the server got " + served + " of three presses");
+        // A press that crosses the server's teleport is ignored by vanilla; Auto Boulder presses again when the box stays put.
+        int ignored = c.hx().events(mark, "use_block_ignored").size();
+        c.note("presses the server used " + served + ", ignored for its own teleport " + ignored);
+        c.check(served + ignored >= 3 && (ignored == 0 || act == SameTick.Act.TP),
+                "the server got " + served + " of three presses, " + ignored + " ignored for its own teleport");
     }
 }

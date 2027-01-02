@@ -19,6 +19,8 @@ final class HxServerBrand1231Cases {
     /** Read from his logs: alpha, proxy and play all send this form. */
     private static final String HYPIXEL = "Hypixel BungeeCord (2026.12.17.1) <- Hygot 2026.12.30.1";
     private static final String OTHER = "BungeeCord (git:BungeeCord-Bootstrap:26.1-R0.1-SNAPSHOT:502ca71:2096) <- Paper";
+    /** A proxy in front of Hypixel prefixes its own name to the brand it passes on. */
+    private static final String RELAY = "BungeeCord (git:BungeeCord-Bootstrap:1.21) <- " + HYPIXEL;
     private static final String ADDRESS = "hypixel.example.org";
     private static final String CU = "cheatutils.CheatUtilsConfig";
     private static final int X = -417;
@@ -31,6 +33,7 @@ final class HxServerBrand1231Cases {
     static void register(Session s) {
         s.test("1231-hx-brand-aura", c -> aura(c, HYPIXEL));
         s.test("1231-hx-brand-other", c -> aura(c, OTHER));
+        s.test("1231-hx-brand-relay", c -> aura(c, RELAY));
         s.test("1231-hx-brand-report", HxServerBrand1231Cases::report);
     }
 
@@ -69,8 +72,8 @@ final class HxServerBrand1231Cases {
             long since = c.hx().head();
             try (HxKit.Settings on = new HxKit.Settings(c).with(CU, "AuraChests", true)
                     .with(CU, "SecretAuraEnabled", true).with(CU, "AuraCooldownMs", 0)) {
-                if (first.equals(HYPIXEL)) {
-                    c.check(clicked(c, since), "Hypixel brand behind " + ADDRESS + ": Secret Aura never clicked the chest");
+                if (!first.equals(OTHER)) {
+                    c.check(clicked(c, since), "brand '" + first + "' behind " + ADDRESS + ": Secret Aura never clicked the chest");
                 } else {
                     c.check(!clicked(c, since), "another brand at " + ADDRESS + ": Secret Aura clicked " + clicks(c, since) + " time(s)");
                     // The same setup with Hypixel's brand acts, so the silence above was the gate's.

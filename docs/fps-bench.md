@@ -54,15 +54,15 @@ calibrated per-call cost (~25 ns inside the window; ~75 ns per call is added to 
 are NOT in the probe; `perf-allon.jfr` (`tools/fps-jfr.py`) covers them.
 
 ```
-./run-scenario.ps1 -Scenario 95-perf-features -Port <port> -TimeoutSeconds 4200 -ModUnderTest <cheat jar> -Extra @("-PtestVolume=0")
+./run-scenario.ps1 -Scenario "95-perf-features,95-perf-alone" -Port <port> -TimeoutSeconds 4200 -ModUnderTest <cheat jar> -Extra @("-PtestVolume=0")
 ./run-scenario.ps1 -Scenario 95-perf-gate -Port <port> -TimeoutSeconds 900 -ModUnderTest <cheat jar> -Extra @("-PtestVolume=0")
 ```
 
-**95-perf-features** (~45 min): OFF (every switch off), DEFAULTS (a fresh config after Quiet) and ALL ON (defaults plus
-every switch except automation/OS/network ones, `PerfBench.NEVER_ON`) alternated for 2 rounds x 1200 ticks; then each
-bench-safe switch ALONE for 200 ticks against an OFF reference taken every ten switches; then ALL ON under JFR. Writes
-`perf-features.txt` (summary, per-feature tables, top 40 callbacks, each switch alone) and `perf-features.tsv`.
-`-PperfOnly=livemap,scoreboard` limits the alone runs, `-PperfAloneTicks=0` skips them, `-PperfRounds`, `-PperfBigTicks`,
+**95-perf-features** and **95-perf-alone-a..h** (about an hour together, each under 10 min): OFF (every switch off), DEFAULTS (a fresh config after Quiet) and ALL ON (defaults plus
+every switch except automation/OS/network ones, `PerfBench.NEVER_ON`) alternated for 2 rounds x 1200 ticks, then ALL ON under JFR
+(`95-perf-features`, writing `perf-features.txt` / `.tsv`: summary, per-feature tables, top 40 callbacks); each
+bench-safe switch ALONE for 200 ticks against an OFF reference taken every ten switches, an eighth of them per
+`95-perf-alone-*` case (`perf-alone-*.txt` / `.tsv`). `-PperfOnly=livemap,scoreboard` limits the alone runs, `-PperfRounds`, `-PperfBigTicks`,
 `-PperfNoJfr`. The unit that ranks features is **us/f@144**: probe cost per frame plus tick cost x 20/144, i.e. what the
 callback costs per frame of a player at 144 fps. Frame and tick ms are whole-frame CPU (`FrameClock`) and swing +-0.3 ms
 between runs on a loaded machine; read the probe columns for a feature, the frame columns for the total.
@@ -76,7 +76,7 @@ measured as good, and commit the file with the change that justifies it). A row 
 `allon.total` by as much: the gate fails when the total is below the sum of the rows. Budgets: `-PperfBudgetPct`,
 `-PperfBudgetFloorUs`, `-PperfFeaturePct`, `-PperfFeatureFloorUs`; another baseline file: `-PperfBaseline=<file>`.
 Run it before merging anything that adds a HUD element, a render listener or a per-tick handler; when it fails, the
-`OVER` lines in `perf-gate.txt` name the feature package, and 95-perf-features with `-PperfOnly=<it>` says which
+`OVER` lines in `perf-gate.txt` name the feature package, and 95-perf-alone with `-PperfOnly=<it>` says which
 callback.
 
 ## The mod's mixins into vanilla (95-mixin-bench, 95-mixin-fixes)
