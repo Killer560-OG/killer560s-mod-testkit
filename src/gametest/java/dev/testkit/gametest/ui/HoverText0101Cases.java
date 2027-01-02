@@ -90,10 +90,10 @@ final class HoverText0101Cases {
             c.ctx().getInput().resizeWindow(1920, 1080);
             scale(c, 3);
             ModScreenDriver d = MenuLayoutCases.driver(c);
-            Row mode = c.onClient(mc -> find(d, (name, row, text) -> name.equals("Dungeons Autopilot") && row.equals("Mode")));
-            Row plain = c.onClient(mc -> find(d, (name, row, text) -> text.length() > 260 && text.length() < 420
+            Row mode = c.onClient(mc -> find(d, "Autopilot Mode", (name, row, text) -> name.equals("Dungeons Autopilot") && row.equals("Mode")));
+            Row plain = c.onClient(mc -> find(d, "long plain", (name, row, text) -> text.length() > 230 && text.length() < 600
                     && blocks(text).size() >= 2 && labels(blocks(text)).stream().allMatch(x -> x == null)));
-            Row brief = c.onClient(mc -> find(d, (name, row, text) -> text.length() < 70));
+            Row brief = c.onClient(mc -> find(d, "short", (name, row, text) -> text.length() < 70));
             c.note("long plain: " + plain.label() + ", short: " + brief.label());
             for (String theme : new String[]{"AMBER", "LIGHT"}) {
                 c.onClient(mc -> {
@@ -145,7 +145,7 @@ final class HoverText0101Cases {
 
     /** The first drawer row, over every card, whose hover text {@code want} accepts. */
     @SuppressWarnings("unchecked")
-    private static Row find(ModScreenDriver d, Want want) {
+    private static Row find(ModScreenDriver d, String what, Want want) {
         for (Object leaf : d.leaves()) {
             String name = (String) R.get(leaf, "name");
             String category = (String) Mod.staticCall("gui.tab.MenuCategories", "legacyCategory", leaf);
@@ -163,7 +163,7 @@ final class HoverText0101Cases {
                 }
             }
         }
-        throw new AssertionError("[hovertext] no row found to hover");
+        throw new AssertionError("[hovertext] no " + what + " row found to hover");
     }
 
     /** Opens the row's card, scrolls to the row, rests the real mouse on it and checks the box drawn. */
