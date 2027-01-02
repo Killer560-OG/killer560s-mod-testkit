@@ -168,7 +168,24 @@ final class Ap3CrouchGrim1203Cases {
             c.hx().sidebar("SKYBLOCK", "The Catac§combs §7(F7)");
             c.waitUntil("DungeonState F7", mc -> Boolean.TRUE.equals(Mod.staticCall("secrets.DungeonState", "isF7OrM7")), 100);
             LightsDeviceCases.newRun(c);
+            // On for a few ticks with no route, then off and on with one: the nodes he stands in must still fire.
+            c.onClient(mc -> {
+                try {
+                    Path dir = (Path) Mod.staticCall("ap3.Ap3Store", "directory");
+                    Files.createDirectories(dir);
+                    Files.writeString(dir.resolve("crouch-empty.json"), "{\"version\":2,\"chains\":{}}");
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+                Mod.set("ap3.Ap3Config", "setEnabled", false);
+                Mod.staticCall("ap3.Ap3Store", "select", "crouch-empty.json");
+                Mod.staticCall("ap3.Ap3Store", "reload");
+                Mod.staticCall("ap3.Ap3Feature", "setForceDungeon", true);
+                return null;
+            });
+            c.ctx().waitTicks(2);
             undo.add(c.onClient(mc -> Mod.with("ap3.Ap3Config", "Enabled", true)));
+            c.ctx().waitTicks(3);
             String json = route(pitch);
             c.onClient(mc -> {
                 try {
