@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * 62-argrim-1230-acwalkout* (mod ac-walkout-cut-1230). He stands in a fence post's block, which no warp leaves, and Auto
  * Clear has a mob 18 blocks off: the walk out it starts must be finished before anything new is planned, and a walk that was
- * cut off (a screen, a server teleport) is walked again. {@code -same-*}: his action from the tick the walk starts.
+ * cut off (a screen, a server teleport) is walked again. He has no Dungeonbreaker: with one he digs his way out instead
+ * ({@code -dig}). {@code -same-*}: his action from the tick the walk starts.
  * {@code 62-argrim-1230-acwalkout-keyflag}: a cut walk to the key does not count as the key's one walk.
  */
 final class AcWalkOut1230Cases {
@@ -32,6 +33,7 @@ final class AcWalkOut1230Cases {
             return;
         }
         Pairs1222.both(s, "62-argrim-1230-acwalkout", c -> row(c, null, null));
+        Pairs1222.both(s, "62-argrim-1230-acwalkout-dig", c -> row(c, null, "dig"));
         Pairs1222.both(s, "62-argrim-1230-acwalkout-cut", c -> row(c, null, "screen"));
         Pairs1222.both(s, "62-argrim-1230-acwalkout-same-tp", c -> row(c, null, "tp"));
         Pairs1222.both(s, "62-argrim-1230-acwalkout-same-second", c -> row(c, null, "second"));
@@ -47,10 +49,14 @@ final class AcWalkOut1230Cases {
         String room = GrimAutoRoutesTests.room;
         int f = GrimAutoRoutesTests.F;
         boolean hits = act == SameTick.Act.ATTACK;
+        boolean digs = "dig".equals(then);
         GrimAutoRoutesTests.resetRoutes(ctx);
         GrimAutoRoutesTests.arena(ctx, false);
         c.server().command("kill @e[type=minecraft:zombie]");
         c.server().command("kill @e[type=minecraft:armor_stand,nbt={Marker:1b,Invisible:1b}]");
+        if (!digs) {
+            c.server().command("item replace entity @a hotbar.2 with air");
+        }
         c.server().command("item replace entity @a hotbar.5 with air");
         c.server().command("item replace entity @a hotbar.7 with stick");
         c.server().command("item replace entity @a hotbar.8 with stick");
@@ -147,6 +153,12 @@ final class AcWalkOut1230Cases {
                     System.out.println("  " + l.replaceAll("^.*?\\[(AutoClear|ShortWalk)\\]", "[$1]"));
                 }
             }
+            if (digs) {
+                check(GrimAutoRoutesTests.logHas(m, "out of the next warp's line"), "the Dungeonbreaker dug no way out of the post");
+                check(ticks[1] < 0, "he walked out although he could dig");
+                check(finished && done.get(), "the clear did not finish (gave up: " + gaveUp.get() + ", mob " + state + ")");
+                return;
+            }
             check(ticks[1] >= 0, "Auto Clear never started a walk out of the post's block");
             if ("screen".equals(then)) {
                 check(GrimAutoRoutesTests.logHas(m, "ended - a screen opened"), "the screen never cut the walk");
@@ -166,6 +178,7 @@ final class AcWalkOut1230Cases {
                 ModUnderTest.set(ModUnderTest.config(CFG), "setEnabled", false);
             });
             GrimAutoRoutesTests.setBlocks(ctx, gone);
+            GrimAutoRoutesTests.giveHotbar(ctx, c.hx(), c);
         }
     }
 
