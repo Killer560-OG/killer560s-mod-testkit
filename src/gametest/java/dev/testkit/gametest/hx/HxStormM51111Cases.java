@@ -351,7 +351,7 @@ final class HxStormM51111Cases {
             int r0 = c.onClient(mc -> intOf(STORM, "releases"));
             int s0 = c.onClient(mc -> intOf(STORM, "swaps"));
             double[] start = c.onClient(mc -> {
-                mc.player.setYRot(0f);
+                mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(-mc.player.getYRot()));
                 mc.player.setXRot(-10f);
                 mc.player.getInventory().setSelectedSlot(1);
                 return new double[]{mc.player.getX(), mc.player.getZ()};
@@ -431,7 +431,7 @@ final class HxStormM51111Cases {
             c.hx().give(3, LB);
             c.hx().give(7, "minecraft:arrow 64"); // he picks his arrows up again only where he stands close to the stone
             double[] at = c.onClient(mc -> {
-                mc.player.setYRot(0f);
+                mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees(-mc.player.getYRot()));
                 mc.player.setXRot(0f);
                 mc.player.getInventory().setSelectedSlot(1);
                 return new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ()};

@@ -33,8 +33,8 @@ import java.util.Locale;
  *   input packet let the sneak go;</li>
  *   <li>on the wire: no lever click while sneaking and no tick with two input packets (GrimAC experimental BadPacketsZ).</li>
  * </ul>
- * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks, 2+ click-then-warp pairs and 2+ landings measured. Played with wool 023,
- * whose clicks start with two levers on opposite sides and then the water: two landings with a lever due already.
+ * Not vacuous: needs the room solved (the base verdict), 2+ timed clicks, 2+ click-then-warp pairs and 2+ landings measured. Played with wool 034,
+ * whose clicks start with two levers and the water, all due at once, more than one spot apart: two landings with a lever due already.
  */
 public final class SimWaterTimingTests {
 
@@ -263,7 +263,7 @@ public final class SimWaterTimingTests {
         @Override
         void begin(String name, long mark) {
             super.begin(name, mark);
-            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{-1, "023"});
+            ModUnderTest.staticCall(SIM, "forceBoardForTest", new Class<?>[]{int.class, String.class}, new Object[]{-1, "034"});
         }
 
         @Override
@@ -374,7 +374,7 @@ public final class SimWaterTimingTests {
                         bad.add("click " + c.index() + " at " + c.pos() + " " + (-late) + " ticks EARLY");
                     }
                 }
-                long before = i == 0 ? Long.MAX_VALUE : clicks.get(i - 1).tick();
+                long before = i == 0 ? 0 : clicks.get(i - 1).tick(); // the first click has a landing to be late after too
                 long landing = LANDINGS.stream().mapToLong(l -> l).filter(l -> l > before && l <= c.tick()).max().orElse(-1);
                 if (landing >= 0 && !c.timed()) { // an untimed lever is due all along; a timed one may wait for its moment
                     landed++;
