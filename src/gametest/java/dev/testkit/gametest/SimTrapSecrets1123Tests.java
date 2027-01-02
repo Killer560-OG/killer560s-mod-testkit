@@ -108,7 +108,8 @@ public class SimTrapSecrets1123Tests implements FabricClientGameTest {
         }
         int clicked = 0;
         for (BlockPos at : chests) {
-            tp(ctx, at.getX() + 0.5, at.getY() + 0.05, at.getZ() + 0.5);
+            // Looking straight down at the spot: a hidden chest shows only to a look, as on Hypixel.
+            tp(ctx, at.getX() + 0.5, at.getY() + 0.05, at.getZ() + 0.5, 90f);
             for (int t = 0; t < 200 && !isChest(ctx, at); t++) {
                 ctx.waitTicks(1);
             }
@@ -117,7 +118,7 @@ public class SimTrapSecrets1123Tests implements FabricClientGameTest {
                         + ctx.computeOnClient(mc -> mc.level.getBlockState(at).getBlock().toString()) + ")");
                 continue;
             }
-            tp(ctx, at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5);
+            tp(ctx, at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5, 45f);
             ctx.waitTicks(20);
             ctx.runOnClient(mc -> {
                 for (int i = 0; i < 9; i++) {
@@ -169,12 +170,12 @@ public class SimTrapSecrets1123Tests implements FabricClientGameTest {
                 || mc.level.getBlockState(at).is(Blocks.TRAPPED_CHEST));
     }
 
-    private static void tp(ClientGameTestContext ctx, double x, double y, double z) {
+    private static void tp(ClientGameTestContext ctx, double x, double y, double z, float pitch) {
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
             UUID uuid = mc.player.getUUID();
             server.execute(() -> server.getPlayerList().getPlayer(uuid).teleportTo(server.overworld(), x, y, z,
-                    java.util.Set.<net.minecraft.world.entity.Relative>of(), 0f, 45f, false));
+                    java.util.Set.<net.minecraft.world.entity.Relative>of(), 0f, pitch, false));
         });
     }
 }
