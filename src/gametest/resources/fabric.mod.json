@@ -432,6 +432,7 @@
 			"dev.testkit.gametest.SimMushroomNoWayOut1202Tests",
 			"dev.testkit.gametest.SimMissedSecrets1226Tests",
 			"dev.testkit.gametest.SimArchwayMissed1230Tests",
+			"dev.testkit.gametest.SimArchwayNearstand1231Tests",
 			"dev.testkit.gametest.SimAcOutsideMap1223Tests",
 			"dev.testkit.gametest.SimButtonsStrand1202Tests",
 			"dev.testkit.gametest.SimPocketTwo1224Tests",
