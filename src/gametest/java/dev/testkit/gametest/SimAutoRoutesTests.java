@@ -15301,11 +15301,30 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             });
         }
 
+        /** Holds the thread the load-time repair plans on, made here when no plan has needed it yet; older jars have none. */
+        private static void holdAsideThread(Runnable busy) {
+            try {
+                Class<?> planner = Class.forName("com.killer560.hub.autoroutes.RoutePathPlanner");
+                java.lang.reflect.Field field = planner.getDeclaredField("asideThread");
+                field.setAccessible(true);
+                if (field.get(null) == null) {
+                    java.lang.reflect.Method worker = planner.getDeclaredMethod("worker", String.class, int.class);
+                    worker.setAccessible(true);
+                    field.set(null, worker.invoke(null, "killer560smod-pathaside", Thread.NORM_PRIORITY));
+                }
+                ((java.util.concurrent.ExecutorService) field.get(null)).submit(busy);
+            } catch (NoSuchFieldException e) {
+                // the repair shares the path-proof thread, held already
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("could not hold the repair's thread", e);
+            }
+        }
+
         private static void raceFlight(ClientGameTestContext ctx, boolean pair) {
             String tag = "ewplan-race " + (pair ? "pair" : "node");
             stopRoute(ctx);
             java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
-            // Both plan threads held from before the route loads: the load-time repair proves on its own thread, and its
+            // Every plan thread held from before the route loads: the load-time repair proves on its own thread, and its
             // warps round the wall would be flown instead.
             ctx.runOnClient(mc -> {
                 Runnable busy = () -> {
@@ -15318,6 +15337,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                 ModUnderTest.staticCall(CLEAR, "onPlanner", new Class<?>[]{Runnable.class}, new Object[]{busy});
                 ((java.util.concurrent.ExecutorService) ModUnderTest.staticCall(
                         "com.killer560.hub.autoroutes.RoutePathPlanner", "proofThread", new Class<?>[0], new Object[0])).submit(busy);
+                holdAsideThread(busy);
             });
             setBlocks(ctx, wallAt30(Blocks.STONE));
             if (pair) {
