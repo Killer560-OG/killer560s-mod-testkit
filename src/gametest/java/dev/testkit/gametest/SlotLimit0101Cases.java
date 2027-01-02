@@ -18,6 +18,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -59,6 +61,12 @@ final class SlotLimit0101Cases {
             Pairs1222.both(s, "62-argrim-0101-oneslot-same-" + act.name().toLowerCase(java.util.Locale.ROOT).replace("_", ""),
                     c -> route(c, 160, act, 1));
         }
+    }
+
+    /** The route's own acts: a warp's use and a dig. */
+    private static boolean acts(Packet<?> p) {
+        return p instanceof ServerboundUseItemPacket || p instanceof ServerboundPlayerActionPacket a
+                && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK;
     }
 
     private static int corrections(ClientGameTestContext ctx) {
@@ -146,16 +154,23 @@ final class SlotLimit0101Cases {
                             + " {NoAI:1b,Invulnerable:1b,Silent:1b,Tags:[\"sametick\"]}");
                 }
                 if (act != null) {
-                    st = ctx.computeOnClient(mc -> SameTick.start(act, 1, p -> p instanceof ServerboundUseItemPacket, 0, HYPERION)
+                    st = ctx.computeOnClient(mc -> SameTick.start(act, 1, SlotLimit0101Cases::acts, 0, HYPERION)
                             .armedBy(() -> act == SameTick.Act.USE ? GrimAutoRoutesTests.logHas(mark, "Breaker dig sent")
+                                    : act == SameTick.Act.OPEN_CLICK ? GrimAutoRoutesTests.logHas(mark, "dug next tick")
                                     : (Boolean) ModUnderTest.staticCall(EXECUTOR, "isRunning")));
                     // A warp waits for each of his clicks and changes: one in every tick would hold it for good.
                     if (act != SameTick.Act.TP) {
                         SameTick open = st;
-                        ctx.runOnClient(mc -> open.allow(act == SameTick.Act.USE ? 1 : 4));
+                        ctx.runOnClient(mc -> open.allow(act == SameTick.Act.USE || act == SameTick.Act.OPEN_CLICK ? 1 : 4));
                     }
                 }
                 GrimAutoRoutesTests.walkOnto(ctx, 6.5, 9.5, 6, 6);
+                if (act == SameTick.Act.TP) {
+                    for (int i = 0; i < 8; i++) {
+                        c.server().command("execute as @a at @s run tp @s ~ ~ ~");
+                        ctx.waitTicks(1);
+                    }
+                }
                 Vec3 landed = GrimAutoRoutesTests.waitLanded(ctx, 14, 14, 200);
                 ctx.waitTicks(15);
                 String report = "";
@@ -183,7 +198,7 @@ final class SlotLimit0101Cases {
                     check(gone && told == 0, "the route did not run clean to its end: " + line);
                 }
                 if (st != null) {
-                    check(st.done() > 0, act + " never went in (nothing tested): " + line);
+                    check(st.met(), act + " never met the route's own act (nothing tested): " + line);
                     st = null;
                 }
                 ctx.runOnClient(mc -> SlotLimiter.stop());
