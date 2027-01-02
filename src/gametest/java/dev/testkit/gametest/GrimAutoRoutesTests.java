@@ -1146,6 +1146,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             NoRotateLeft1231Cases.register(s); // the aura's No Rotate left on by an earlier case (62-argrim-1231-norotate-left*)
             LandTick1230Cases.register(s); // an await click and a cast in place on the landing's own tick (62-argrim-1230-landtick*)
             HiddenChest1231Cases.register(s); // the body's look on a chest the server still hides (62-argrim-1231-hiddenchest*)
+            TrapChestLook0102Cases.register(s); // trap walk to a hidden chest (62-argrim-0102-trapchestlook*)
             NightmareAura1231Cases.register(s); // his await-2 chest and essence at 150 ms (62-argrim-1231-nightmare*)
             PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
