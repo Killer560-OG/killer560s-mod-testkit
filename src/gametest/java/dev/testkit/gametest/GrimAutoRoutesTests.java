@@ -22575,7 +22575,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** The mod's own plain (no sneak) teleports logged since {@code mark}: its short hops use one when it lands just as well. */
-    private static int plainWarps(long mark) {
+    static int plainWarps(long mark) {
         return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")
                 || l.contains("| plain teleport, no sneak")).count();
     }

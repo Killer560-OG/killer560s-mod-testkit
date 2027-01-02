@@ -307,7 +307,8 @@ final class SlotLimit0101Cases {
             Vec3 landed = GrimAutoRoutesTests.waitLanded(ctx, 16, 6, 100);
             ctx.waitTicks(20);
             int told = corrections(ctx) - before;
-            int his = GrimAutoRoutesTests.delta(stats, "transmissions");
+            // The route sends a plain teleport itself where that lands as well.
+            int his = GrimAutoRoutesTests.delta(stats, "transmissions") - GrimAutoRoutesTests.plainWarps(mark);
             String sent = LogTap.since(mark).stream().filter(l -> l.contains("Etherwarp use sent")).findFirst().orElse("no warp");
             int at = sent.indexOf(" at tick ");
             String line = "at " + ping + " ms: his teleports " + his + ", landed " + (landed != null) + ", corrections " + told
