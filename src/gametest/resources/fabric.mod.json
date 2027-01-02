@@ -294,6 +294,7 @@
 			"dev.testkit.gametest.SimMapUnknownRoomTests",
 			"dev.testkit.gametest.SimNoammMapTests",
 			"dev.testkit.gametest.SimAutoRoutesTests",
+			"dev.testkit.gametest.SimDoorsBat1231Tests",
 			"dev.testkit.gametest.GrimAutoRoutesTests",
 			"dev.testkit.gametest.Ap3RuntimeTests",
 			"dev.testkit.gametest.SimPlayableTests",
