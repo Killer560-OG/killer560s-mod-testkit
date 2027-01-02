@@ -98,7 +98,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
     private static final String LIVE_MAP_CONFIG = "com.killer560.hub.livemap.LiveMapConfig";
     private static final String AUTO_CONFIG = "com.killer560.hub.autopuzzles.AutoPuzzlesConfig";
     private static final String CHEAT_CONFIG = "com.killer560.hub.cheatutils.CheatUtilsConfig";
-    private static final String WEIRDOS = "com.killer560.hub.roomsim.puzzles.SimQuizPuzzle";
+    private static final String WEIRDOS = "com.killer560.hub.roomsim.puzzles.SimWeirdosPuzzle";
     private static final String ROOM_STATE = "com.killer560.hub.roomsim.SimRoomState";
     private static final String ROOM = "Three Weirdos";
     private static final String[] ALL_AUTOS = {"setAutoQuizEnabled", "setAutoWeirdosEnabled", "setAutoBlazeEnabled",
@@ -264,7 +264,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
         if (inReach >= 3) {
             return "SKIP - all three weirdos are in reach from this start (" + reaches + "), nothing to move for";
         }
-        if (ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(WEIRDOS, "isWeirdosComplete"))) {
+        if (ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(WEIRDOS, "isComplete"))) {
             throw new AssertionError("solved before the auto was switched on");
         }
 
@@ -292,7 +292,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
                     reward.setAccessible(true);
                     reward.setInt(null, rewardAt);
                 } catch (ReflectiveOperationException e) {
-                    throw new AssertionError("no SimQuizPuzzle.correctIndex to choose the reward with", e);
+                    throw new AssertionError("no SimWeirdosPuzzle.correctIndex to choose the reward with", e);
                 }
                 Latency.install(AHEAD_MS);
             });
@@ -320,7 +320,7 @@ public class SimWeirdosReachTests implements FabricClientGameTest {
                     new Class<?>[]{String.class}, new Object[]{ROOM}))) {
                 failedAt = t;
             }
-            if (solvedAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(WEIRDOS, "isWeirdosComplete"))) {
+            if (solvedAt < 0 && ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(WEIRDOS, "isComplete"))) {
                 solvedAt = t;
                 ctx.waitTicks(10);
                 break;

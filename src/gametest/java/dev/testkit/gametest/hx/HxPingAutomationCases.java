@@ -3,6 +3,7 @@ package dev.testkit.gametest.hx;
 import dev.testkit.compat.McCompat;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.Latency;
+import dev.testkit.harness.TickPings;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -267,8 +268,11 @@ final class HxPingAutomationCases {
         long since;
         int clicksAtTrig = -1;
         int attacksAtTrig = -1;
+        long[] from = null;
+        long[] to = null;
         try {
             c.ctx().waitTicks(10);
+            from = c.onClient(mc -> clocks());
             for (int i = 0; i < 3; i++) {
                 long t = c.hx().call("entity.nudge", "uuid", uuid, "dx", 1.2).getAsLong();
                 if (firstTick < 0) {
@@ -298,6 +302,7 @@ final class HxPingAutomationCases {
                 });
                 if (done) {
                     // The trip's own click, read before the follow-up hits (between-hits and next-mob clicks) land.
+                    to = c.onClient(mc -> clocks());
                     clicksAtTrig = c.onClient(mc -> (Integer) Mod.staticCall(BC, "triggerClicks"));
                     attacksAtTrig = c.onClient(mc -> (Integer) Mod.staticCall(BC, "triggerAttacks"));
                     break;
@@ -316,16 +321,26 @@ final class HxPingAutomationCases {
         for (com.google.gson.JsonObject e : c.hx().events(since, "attack_entity")) {
             ticks.add(e.get("tick").getAsLong());
         }
+        // The countdown runs on client ticks here (Grim's transactions beside the pings: no server-tick clock, unlike
+        // Hypixel), and either side can fall behind the other. Take that drift out of the server's reading.
+        c.check(to != null && to[0] - from[0] > 30, "no per-tick pings from the server: the drift is unknown");
+        long drift = (to[0] - from[0]) - (to[1] - from[1]);
         if (!ticks.isEmpty()) {
-            serverLead = firstTick + due - ticks.get(0);
+            serverLead = firstTick + due - ticks.get(0) + drift;
         }
-        c.note("trip: first packet at server tick " + firstTick + ", due " + due + " after it, attacks at " + ticks);
+        c.note("trip: first packet at server tick " + firstTick + ", due " + due + " after it, attacks at " + ticks
+                + ", server ran " + drift + " tick(s) ahead of the client");
         double killAt = c.onClient(mc -> (Double) Mod.staticCall(BC, "lastKillableAt"));
         int killPing = c.onClient(mc -> (Integer) Mod.staticCall(BC, "lastKillablePingMs"));
         double trig = c.onClient(mc -> (Double) Mod.staticCall(BC, "lastTriggerAt"));
         int clicks = (clicksAtTrig >= 0 ? clicksAtTrig : c.onClient(mc -> (Integer) Mod.staticCall(BC, "triggerClicks"))) - clicks0;
         int attacks = (attacksAtTrig >= 0 ? attacksAtTrig : c.onClient(mc -> (Integer) Mod.staticCall(BC, "triggerAttacks"))) - attacks0;
         return new Trip(tracked, killAt, killPing, trig, clicks, attacks, serverLead);
+    }
+
+    /** {the newest per-tick ping of the server, the mod's countdown clock}. */
+    private static long[] clocks() {
+        return new long[]{TickPings.last, (Long) Mod.staticCall("util.PerTickServerClock", "now")};
     }
 
     private static String fmt(Trip t) {
@@ -355,6 +370,8 @@ final class HxPingAutomationCases {
                 on.with(BC_CFG, "TriggerBotEnabled", true);
             }
             try (on) {
+                // One ping a server tick, to measure how far the client's countdown drifts from the server's ticks.
+                c.hx().call("boss.pertickping", "player", HxKit.self(c), "on", true);
                 c.onClient(mc -> {
                     mc.player.closeContainer();
                     return null;
@@ -426,6 +443,7 @@ final class HxPingAutomationCases {
                             "legit jar: the Trigger Bot attacked");
                 }
             } finally {
+                c.hx().call("boss.pertickping", "player", HxKit.self(c), "on", false);
                 c.hx().removeStands();
             }
         }
