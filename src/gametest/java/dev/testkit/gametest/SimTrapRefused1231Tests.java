@@ -1,14 +1,20 @@
 package dev.testkit.gametest;
 
+import java.util.List;
 import java.util.Locale;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Tool;
 
 /**
  * 1231-sim-trap-refused: the server has fewer breaker charges left than the client counted as he falls into New Trap's shaft,
  * so it refuses a dig (Hypixel's "You don't have enough charges" line): one in the middle of the column (two charges left), or
  * the last of it (none left near the bottom), as the alpha deaths of 12-31 had them. At his ping the block is gone on the
- * client for {@link #PING_MS} before it comes back under him. He must dig it again and get out well before the dug blocks around him come back (200 ticks), or he
+ * client for {@link #PING_MS} before it comes back under him: the breaker digs in one hit there as on Hypixel, so the block
+ * leaves the client with the dig (the sim's own pickaxe is slower and keeps it standing until the server's answer). He must dig it again and get out well before the dug blocks around him come back (200 ticks), or he
  * suffocates in the shaft as on the live server.
  */
 @dev.testkit.harness.RequiresMod("killer560smod")
@@ -41,6 +47,10 @@ public final class SimTrapRefused1231Tests implements FabricClientGameTest {
                     int[] tick = {0};
                     w.atHitch = () -> miscount(tick[0]++, last ? 0 : 2);
                     long mark = LogTap.mark();
+                    if (!oneHit(c)) {
+                        f.add(tag + ": premise: the breaker does not dig stone bricks in one hit");
+                        return;
+                    }
                     c.runOnClient(mc -> dev.testkit.harness.Latency.install(PING_MS));
                     SimTrapLeave1225Tests.playAlone(c, w);
                     long refused = LogTap.since(mark).stream().filter(l -> l.contains("no Dungeonbreaker charges left")).count();
@@ -57,6 +67,34 @@ public final class SimTrapRefused1231Tests implements FabricClientGameTest {
             ctx.runOnClient(mc -> SimTrapRun1227Tests.burst(burst));
             ctx.runOnClient(mc -> ModUnderTest.turnOff("com.killer560.hub.cheatutils.CheatUtilsConfig", "setSecretAuraEnabled"));
         });
+    }
+
+    /** Gives his breaker Hypixel's speed; whether his client then digs stone bricks in one hit in the air too (a fifth there). */
+    private static boolean oneHit(ClientGameTestContext ctx) {
+        SimBloodRushTests.onServer(ctx, (level, sp) -> {
+            for (int i = 0; i < 9; i++) {
+                ItemStack s = sp.getInventory().getItem(i);
+                if (s.is(Items.DIAMOND_PICKAXE)) {
+                    s.set(DataComponents.TOOL, new Tool(List.of(), 5000f, 0, false));
+                }
+            }
+            return null;
+        });
+        for (int t = 0; t < 40; t++) {
+            if (ctx.computeOnClient(mc -> {
+                for (int i = 0; i < 9; i++) {
+                    Tool tool = mc.player.getInventory().getItem(i).get(DataComponents.TOOL);
+                    if (tool != null && tool.defaultMiningSpeed() / 1.5f / 100f / 5f >= 1f) {
+                        return true;
+                    }
+                }
+                return false;
+            })) {
+                return true;
+            }
+            ctx.waitTicks(1);
+        }
+        return false;
     }
 
     /**
