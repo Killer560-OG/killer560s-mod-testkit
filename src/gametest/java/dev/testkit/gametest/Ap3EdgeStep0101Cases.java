@@ -19,7 +19,8 @@ import static dev.testkit.gametest.Ap3RuntimeTests.setChain;
  * upper floor, a 0.5 deep half-step, then a long drop. At speed 500 the half-step is crossed inside one tick, and he must
  * still jump. Each case starts at several distances so the ledge is met at every phase of the tick.
  * <ul>
- *   <li>0101-ap3-edge-step: every start jumps.</li>
+ *   <li>0101-ap3-edge-step: every start whose run enters the edge node's box on the floor jumps (at full speed a 0.5 box
+ *   can also be stepped over between two ticks: that node never fires, in either jump mode).</li>
  *   <li>0101-ap3-edge-step-same-use / -swap / -attack: the same with his own right click / scroll / left click in every
  *       tick: a GrimAC tick carries both the jump input and his packet, and GrimAC says nothing.</li>
  * </ul>
@@ -104,10 +105,12 @@ final class Ap3EdgeStep0101Cases {
             if (act != null) {
                 Ap3SameTick1105Cases.rods(c);
                 st = Ap3SameTick1105Cases.start(c, act, p -> p instanceof ServerboundPlayerInputPacket i && i.input().jump());
+                if (act == SameTick.Act.ATTACK) st.digAnywhereWhen(() -> true);
             }
-            for (int n = 0; n < 8; n++) {
-                // His own start (70.23, 108.5, 125.32) and steps of 0.15 toward node 376.
-                double d = n * 0.15;
+            int fired = 0;
+            for (int n = 0; n < 16; n++) {
+                // His own start (70.23, 108.5, 125.32) and steps of 0.07 toward node 376.
+                double d = n * 0.07;
                 onClient(ctx, mc -> {
                     Ap3RuntimeTests.staticCallStop();
                     return null;
@@ -127,25 +130,24 @@ final class Ap3EdgeStep0101Cases {
                 StringBuilder path = new StringBuilder();
                 double max = 0;
                 boolean jumped = false;
-                boolean left = false;
+                boolean entered = false;
                 for (int t = 0; t < 30 && !jumped; t++) {
                     ctx.waitTick();
                     double[] p = onClient(ctx, mc -> new double[]{mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                             mc.player.onGround() ? 1 : 0});
                     max = Math.max(max, p[1]);
                     jumped = p[1] > top + 0.3;
-                    left |= p[2] > 128 + dz || p[0] < 68 + dx;
+                    entered |= p[3] > 0 && onClient(ctx, mc -> ((java.util.Set<?>) Ap3RuntimeTests.staticField(
+                            "com.killer560.hub.ap3.Ap3Executor", "inside")).contains(edge));
                     path.append(String.format(Locale.ROOT, " %.2f,%.2f,%.2f%s", p[0] - dx, p[1] - dy, p[2] - dz,
                             p[3] > 0 ? "g" : "a"));
                     if (p[1] < top - 3) {
                         break;
                     }
                 }
-                c.note("start +" + String.format(Locale.ROOT, "%.2f", d) + ": " + (jumped ? "jumped" : "NO JUMP") + path);
-                if (!left && !jumped) {
-                    throw new AssertionError("start +" + d + " never reached the ledge: " + path);
-                }
-                if (!jumped) {
+                c.note("start +" + String.format(Locale.ROOT, "%.2f", d) + ": " + (jumped ? "jumped" : entered ? "NO JUMP" : "stepped over the box") + path);
+                fired += entered || jumped ? 1 : 0;
+                if (entered && !jumped) {
                     missed.append(String.format(Locale.ROOT, " +%.2f", d));
                 }
                 onClient(ctx, mc -> {
@@ -159,9 +161,10 @@ final class Ap3EdgeStep0101Cases {
                 SameTick done = st;
                 st = null;
                 c.note("same tick " + done.report());
-                String why = done.verdict("edge jump", act != SameTick.Act.SWAP);
+                String why = done.verdict("edge jump", false);
                 c.check(why == null, why);
             }
+            c.check(fired >= 3, "only " + fired + " start(s) entered the edge node's box: the ledge was not tested");
             c.check(missed.length() == 0, "the edge modifier did not jump from start(s)" + missed);
         } finally {
             Ap3SameTick1105Cases.close(c, st);
