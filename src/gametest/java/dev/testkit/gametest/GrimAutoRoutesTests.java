@@ -8670,6 +8670,17 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
     }
 
+    /** His left click while a route warps him is the route's skip click, never sent; a warp waits while his container is open. */
+    private static void judgeStuck(Session c, dev.testkit.gametest.SameTick st, dev.testkit.gametest.SameTick.Act act, String label, long m) {
+        boolean attack = act == dev.testkit.gametest.SameTick.Act.ATTACK;
+        check(!attack || logHas(m, "Left click while the route was warping you") || logHas(m, "your left click taken from vanilla"),
+                label + ": the route never took his click (" + st.report() + ")");
+        dev.testkit.gametest.SameTick.judge(c, st, label, attack ? dev.testkit.gametest.SameTick.Expect.HELD
+                : act == dev.testkit.gametest.SameTick.Act.TP ? dev.testkit.gametest.SameTick.Expect.ACTED
+                : act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK && label.startsWith("offspot")
+                ? dev.testkit.gametest.SameTick.Expect.APART : dev.testkit.gametest.SameTick.Expect.MET);
+    }
+
     /**
      * 62-argrim-1231-offspot*: Lots Of Floors on Hypixel, 12-31. The 1st warp lands one block beside its predicted spot after
      * the 2nd went out from the prediction; from where he is that look meets a pillar and the server gives no teleport. The
@@ -8730,9 +8741,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(misses >= (again ? 2 : 1), label + ": premise: the server refused " + misses + " warp(s)");
             check(landed, label + ": he still stood at " + at + " 40 ticks after the landing beside the predicted spot");
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, act == dev.testkit.gametest.SameTick.Act.ATTACK
-                        || act == dev.testkit.gametest.SameTick.Act.TP ? dev.testkit.gametest.SameTick.Expect.ACTED
-                        : dev.testkit.gametest.SameTick.Expect.MET);
+                judgeStuck(c, st, act, label, m);
             }
             noteFlags(c, s);
         } finally {
@@ -8751,22 +8760,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
 
     /**
      * 62-argrim-1231-putback*: Spider on Hypixel, 12-31. The server puts the breaker node's block back after the node is done
-     * and the path warp goes through it: it must be dug again and the warp land within 3 s. {@code again}: put back twice.
+     * and the path's 2nd warp goes through it: it must be dug again and the warp land within 3 s. {@code again}: put back twice.
      */
     private static void casePutBack(Session c, dev.testkit.gametest.SameTick.Act act, boolean again) {
         ClientGameTestContext ctx = c.ctx();
         String label = "putback" + (act == null ? "" : " " + act) + (again ? " again" : "");
         resetRoutes(ctx);
         arena(ctx, false);
-        setBlocks(ctx, Map.of(new int[]{6, F, 11}, "minecraft:stone"));
+        setBlocks(ctx, Map.of(new int[]{8, F, 11}, "minecraft:stone"));
         JsonObject br = node("DUNGEON_BREAKER", 6, 14, 180f, 30f);
         JsonArray blocks = new JsonArray();
-        blocks.add("6 " + F + " 11");
+        blocks.add("8 " + F + " 11");
         br.add("blocks", blocks);
         br.addProperty("start", true);
-        writeRoute(ctx, List.of(br, pathSource(new int[][]{{6, 14}}, 0, new int[]{6, 8}, 1, false), node("PATH", 6, 8, 0f, 0f)));
+        writeRoute(ctx, List.of(br, pathSource(new int[][]{{6, 14}, {8, 14}}, 0, new int[]{8, 8}, 2, false), node("PATH", 8, 8, 0f, 0f)));
         c.hx().call("dungeon.reset");
-        BlockPos wall = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 6, F, 11));
+        BlockPos wall = ctx.computeOnClient(mc -> real(ModUnderTest.staticCall(FRAME, "current"), 8, F, 11));
         JsonObject arg = new JsonObject();
         arg.addProperty("x", wall.getX());
         arg.addProperty("y", wall.getY());
@@ -8783,7 +8792,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (act == dev.testkit.gametest.SameTick.Act.TP) {
                 c.server().command("execute as @a at @s run tp @s ~ ~ ~");
             }
-            boolean landed = waitFor(ctx, 60, () -> Math.floor(relPos(ctx).x) == 6 && Math.floor(relPos(ctx).z) == 8);
+            boolean landed = waitFor(ctx, 60, () -> Math.floor(relPos(ctx).x) == 8 && Math.floor(relPos(ctx).z) == 8);
             Vec3 at = relPos(ctx);
             ctx.waitTicks(5);
             List<Sample> s = stopSampling(ctx);
@@ -8796,12 +8805,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     + landed + ", at " + at);
             check(refused == (again ? 2 : 1), label + ": premise: the server put the block back " + refused + " time(s)");
             check(waited, label + ": premise: the path warp never waited on the block");
-            check(broke == 1, label + ": the block was broken " + broke + " time(s), expected once");
+            check(broke == 2, label + ": the block was broken " + broke + " time(s), expected twice (the node's dig, then again once it was back)");
             check(landed, label + ": he still stood at " + at + " 60 ticks after the block came back");
             if (st != null) {
-                dev.testkit.gametest.SameTick.judge(c, st, label, act == dev.testkit.gametest.SameTick.Act.ATTACK
-                        || act == dev.testkit.gametest.SameTick.Act.TP ? dev.testkit.gametest.SameTick.Expect.ACTED
-                        : dev.testkit.gametest.SameTick.Expect.MET);
+                judgeStuck(c, st, act, label, m);
             }
             noteFlags(c, s);
         } finally {
@@ -8809,7 +8816,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             if (st != null) {
                 ctx.runOnClient(mc -> st.close());
             }
-            setBlocks(ctx, Map.of(new int[]{6, F, 11}, "minecraft:air"));
+            setBlocks(ctx, Map.of(new int[]{8, F, 11}, "minecraft:air"));
             resetRoutes(ctx);
         }
     }
