@@ -221,7 +221,10 @@ public class SimDummyLeverTests implements FabricClientGameTest {
                 && Math.abs(mc.player.getX() - (at.getX() + 0.5)) < 0.3
                 && Math.abs(mc.player.getZ() - (at.getZ() + 0.5)) < 0.3
                 && mc.level.getBlockState(d1).is(Blocks.LEVER) && mc.level.getBlockState(real).is(Blocks.LEVER), 600);
-        // The rest of the premise: the nook's chest appears now that he is within 10 blocks (the sim's chest rule).
+        // The rest of the premise: the nook's chest appears now that he is within 10 blocks and looks at its spot (the
+        // sim's chest rule).
+        ctx.runOnClient(mc -> mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                Vec3.atCenterOf(chest)));
         String chestNow = "air";
         for (int t = 0; t < 100 && chestNow.equals("air"); t++) {
             chestNow = onServer(ctx, (level, sp) -> name(level, chest));

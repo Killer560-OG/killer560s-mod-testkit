@@ -127,6 +127,8 @@ public class UiSuite implements FabricClientGameTest {
             "514-ui-menu-shots", "1209-ui-tooltips-all", "1213-ui-hover-every-control",
             "1222-ui-search-mode-rows", "1222-ui-legit-dependents", "1222-ui-spotify-f5-colors",
             "1230-ui-tooltip-shared-labels"};
+    /** Hover texts in blocks ({@link HoverText0101Cases}). Own block for merges. */
+    static final String[] HOVERTEXT_CASES = {"0101-ui-hovertext-split", "0101-ui-hovertext-menu"};
     /** Map Extra Info in two rows with M/P/B (mod map-info-bat, {@link MapInfoBatCases}). Own block for merges. */
     static final String[] MAPINFO_CASES = {"524-ui-map-info-rows"};
     /** killer560's 2026-10-08 chat batch, the menu half ({@link ChatBatchUiCases}; the chat half is
@@ -348,7 +350,7 @@ public class UiSuite implements FabricClientGameTest {
     /** Every array with names of the world block: the world opens when the filter asks for a name in one of them. */
     private static final String[][] WORLD_LISTS = {
             WORLD_CASES, POLISH_CASES, MAPINFO_CASES, CHAT_CASES, MAPHEAD_CASES, DUNGEON_FIX_CASES, INV_BATCH_CASES,
-            CMD_SHORTCUTS_CASES, MENU_LAYOUT_CASES, HUD_MENU_PROFILES_CASES, CHAT_KEYBINDS_MERGE_CASES,
+            CMD_SHORTCUTS_CASES, MENU_LAYOUT_CASES, HOVERTEXT_CASES, HUD_MENU_PROFILES_CASES, CHAT_KEYBINDS_MERGE_CASES,
             HELD_OUTLINE_CASES, LEAPORDER_CASES, LEAP2_CASES, UNLISTED_1120, LEAPQUEUE_CASES, ITEM_UI_CASES,
             DUNGEON_B2_CASES, SLOT_TEXT_CASES, SMALL_DUNGEON_CASES, AUTOKICK2_CASES, PARTY_FINDER_1018_CASES,
             NOAMM_NEVER_CASES, CYCLE_BACK_CASES, TEXTBOX_ENTER_CASES, ShareExtraUi1211Cases.CASES, DOC_SMALL_CASES,
@@ -572,6 +574,8 @@ public class UiSuite implements FabricClientGameTest {
                     UiCase.run(ctx, "1222-ui-legit-dependents", ModeRowsCases::legitDependents);
                     UiCase.run(ctx, "1222-ui-spotify-f5-colors", ModeRowsCases::spotifyF5);
                     UiCase.run(ctx, "1230-ui-tooltip-shared-labels", TooltipLabel1230Cases::shared);
+                    UiCase.run(ctx, "0101-ui-hovertext-split", HoverText0101Cases::split);
+                    UiCase.run(ctx, "0101-ui-hovertext-menu", HoverText0101Cases::menu);
                     // ---- map info rows (524) ----
                     UiCase.run(ctx, "524-ui-map-info-rows", MapInfoBatCases::rows);
                     // ---- chat batch (565, 569) ----

@@ -191,6 +191,9 @@ public final class HxAbilities {
                     if (p.isShiftKeyDown()) {
                         if (SNEAK_STREAK.merge(p.getUUID(), 1, Integer::sum) > freshTicks) {
                             CROUCHED.add(p.getUUID());
+                        } else if (freshTicks > 2) {
+                            // a longer stall shows him his own crouch as late as it hears it (corrections3-1231)
+                            p.setPose(net.minecraft.world.entity.Pose.STANDING);
                         }
                     } else {
                         SNEAK_STREAK.remove(p.getUUID());
