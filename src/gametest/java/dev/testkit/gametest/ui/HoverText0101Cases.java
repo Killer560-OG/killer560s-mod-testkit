@@ -73,6 +73,11 @@ final class HoverText0101Cases {
             c.check(l.size() >= 2 && labels(l).stream().allMatch(x -> x == null), "long plain text: " + l.size() + " blocks");
             c.check(bodies.stream().allMatch(x -> x.length() >= 60), "a scrap block: " + bodies);
             c.check(String.join(" ", bodies).equals(longText), "long text words changed");
+            // Too tall at the usual width: the box is widened until it fits a small screen.
+            Object box = Mod.staticCall("gui.HoverText", "wrap", mode, 420, 100);
+            int w = (Integer) Mod.call(box, "w");
+            int h = (Integer) Mod.call(box, "h");
+            c.check(w > 220 && w <= 404 && h <= 88, "Mode on a 420x100 screen: " + w + "x" + h);
             return null;
         });
     }
