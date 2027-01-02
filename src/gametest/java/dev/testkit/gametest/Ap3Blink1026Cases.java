@@ -53,9 +53,10 @@ final class Ap3Blink1026Cases {
         s.test("1205-ap3-blink-hypcap-20", c -> hypCap(c, 20));
         s.test("1205-ap3-blink-hypcap-max", c -> hypCap(c, 0));
         s.test("1026-ap3-blink-split", c -> chargeRelease(c, 10, new int[]{4, 6}, true));
-        // The connection goes silent for half a second just before the first release: AP3 must hold him on its node until the
-        // bank is covered again. Longer than any gap Charge takes for jitter (400 ms); with the bank's 300 ms under Grim's 1000.
-        s.test("1225-ap3-blink-split-stall", c -> chargeRelease(c, 6, new int[]{2, 4}, true, 500L));
+        // The connection goes silent for 750 ms just before the first release: AP3 must hold him on its node until the
+        // bank is covered again. Longer than any gap Charge takes for jitter (400 ms). It starts ~500 ms before he gets there
+        // and must still be on then: a burst of late pings covers the bank at once.
+        s.test("1225-ap3-blink-split-stall", c -> chargeRelease(c, 6, new int[]{2, 4}, true, 750L));
         // 1026-ap3-blink-off: Blink off now makes the node invisible (killer560 2026-11-09), see Ap3BlinkOff1109Cases.
         s.test("1026-ap3-blink-off", c -> Ap3BlinkOff1109Cases.run(c));
         // killer560, 2026-10-27: "the blink should always be saved through leaps and teleports and stuff like that"; the
@@ -387,7 +388,7 @@ final class Ap3Blink1026Cases {
         chargeRelease(c, chargeTicks, releases, keyBound, 0L);
     }
 
-    /** {@code stallMs}: the connection holds everything that long, 3 blocks before the first release (0: no stall). */
+    /** {@code stallMs}: the connection holds everything that long, 2.7 blocks before the first release (0: no stall). */
     private static void chargeRelease(Session c, int chargeTicks, int[] releases, boolean keyBound, long stallMs) {
         ClientGameTestContext ctx = c.ctx();
         double z = Ap3RuntimeTests.lane();
@@ -450,7 +451,7 @@ final class Ap3Blink1026Cases {
                 ctx.waitTick();
                 Sample s = sample(ctx, t);
                 samples.add(s);
-                if (stallDue && s.banked() == chargeTarget && s.x() > cx + 5) {
+                if (stallDue && s.banked() == chargeTarget && s.x() > cx + 6) {
                     stallDue = false;
                     ctx.runOnClient(mc -> dev.testkit.harness.LagSpike.start(stallMs));
                 }
