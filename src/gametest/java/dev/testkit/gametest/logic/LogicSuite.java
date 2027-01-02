@@ -76,6 +76,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.ahead(Map.of("1214-logic-box-style-check", BoxStyleCheckCases::check));
         CoreOnlyBootCases.run(ctx);
         PickedJarCases.run(ctx);
+        SwapSafetyCases.run(ctx);
         FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
         LogicCase.runOffClient(ctx, "1223-logic-luck-accounts", c -> LuckAccounts1223Cases.accounts(ctx, c));

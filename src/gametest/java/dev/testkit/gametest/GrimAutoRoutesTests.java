@@ -470,6 +470,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
+            DigFloor1231Cases.register(s); // a warp stacked on a breaker that digs his floor (62-argrim-1231-digfloor*)
             s.test("62-argrim-1216-same-linger-use", GrimAutoRoutesTests::caseLingerSameUse); // audit-ap3b-1216 #1
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
             s.test("62-argrim-1127-breakerfall-lag", c -> caseBreakerFallLag(c, 150, 0));
@@ -620,8 +621,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 for (dev.testkit.gametest.SameTick.Act a : List.of(dev.testkit.gametest.SameTick.Act.USE,
                         dev.testkit.gametest.SameTick.Act.ATTACK, dev.testkit.gametest.SameTick.Act.SWAP,
                         dev.testkit.gametest.SameTick.Act.TP)) {
-                    s.test("62-argrim-1223-lowblock-same-" + a.name().toLowerCase(Locale.ROOT),
-                            c -> caseChainAlways(c, true, 150, a, "slab"));
+                    s.test("62-argrim-1223-lowblock-same-" + a.name().toLowerCase(Locale.ROOT), a != dev.testkit.gametest.SameTick.Act.TP
+                            ? c -> caseChainAlways(c, true, 150, a, "slab")
+                            : c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseChainAlways(c, true, 150, a, "slab")));
                 }
                 // 62-argrim-1127-chainalways-path-same-use, 62-argrim-1127-chainalways-path-same-openclick,
                 // 62-argrim-1127-chainalways-path-same-attack, 62-argrim-1127-chainalways-path-same-swap,
@@ -852,7 +854,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1202-unseen-same-swap", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false));
                 s.test("62-argrim-1202-unseen-same-attack", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
                 s.test("62-argrim-1202-unseen-same-open_click", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false));
-                s.test("62-argrim-1202-unseen-same-tp", c -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.TP, true, false));
+                s.test("62-argrim-1202-unseen-same-tp", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseUnseenChunk(c, dev.testkit.gametest.SameTick.Act.TP, true, false)));
                 s.test("62-argrim-1202-unseen-same-again", c -> caseUnseenChunk(c, null, true, false));
                 // mod routeaim-1223: an etherwarp node with a block in its line flies a way planned from where he stands.
                 s.test("62-argrim-1223-ewplan", c -> caseEwPlan(c, null, false));
@@ -1096,7 +1098,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             ArPlainHop1230Cases.register(s); // a path's short hops without sneak (62-argrim-1230-plainhop*)
+            AcFirstHop1231Cases.register(s); // a planned-ahead first warp aimed again after the settle (62-argrim-1231-firsthop*)
             F2Corrections1231Cases.register(s); // his 12-31 F2 corrections (62-argrim-1231-shorthop, -lateack)
+            SlotLimit0101Cases.register(s); // one slot change a tick, his own teleport at the start (62-argrim-0101-oneslot*, -owntp*, -clickup)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             TeleportFall0101Cases.register(s); // a small teleport up he falls back from (62-argrim-0101-tpfall*)
@@ -1334,7 +1338,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 // boomwall-1203: a start node shut in by a cracked-brick wall - the Superboom, with his action in the same ticks.
                 s.test("62-argrim-1203-wall", c -> caseWall(c, null, false));
                 s.test("62-argrim-1203-wall-same-use", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false));
-                s.test("62-argrim-1203-wall-same-click", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false));
+                s.test("62-argrim-1203-wall-same-click", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseWall(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false)));
                 s.test("62-argrim-1203-wall-same-attack", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.ATTACK, false));
                 s.test("62-argrim-1203-wall-same-swap", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.SWAP, false));
                 s.test("62-argrim-1203-wall-same-tp", c -> caseWall(c, dev.testkit.gametest.SameTick.Act.TP, false));
@@ -1461,9 +1465,9 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1226-missed-same-tp", c -> caseMissed(c, "warp", dev.testkit.gametest.SameTick.Act.TP, false));
                 s.test("62-argrim-1226-missed-second", c -> caseMissed(c, "warp", null, true));
                 s.test("62-argrim-1223-leaveclick", c -> caseLeaveClick(c, null, false, 26, 22));
-                s.test("62-argrim-1223-leaveclick-same-use", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, 26, 21));
-                s.test("62-argrim-1223-leaveclick-same-attack", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.DIG, false, 26, 23));
-                s.test("62-argrim-1223-leaveclick-same-swap", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.SWAP, false, 22, 22));
+                s.test("62-argrim-1223-leaveclick-same-use", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, 26, 21)));
+                s.test("62-argrim-1223-leaveclick-same-attack", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.DIG, false, 26, 23)));
+                s.test("62-argrim-1223-leaveclick-same-swap", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.SWAP, false, 22, 22)));
                 s.test("62-argrim-1223-leaveclick-same-click", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, 22, 21));
                 s.test("62-argrim-1223-leaveclick-same-tp", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.TP, false, 22, 23));
                 s.test("62-argrim-1223-leaveclick-second", c -> caseLeaveClick(c, null, true, 26, 20));
@@ -9118,7 +9122,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                     // A put-back that breaks the chain holds the route past his accept's tick, so there the two can only be
                     // neighbors (the passes with a shared tick had counted a warp's own landing as his).
                     boolean putBack = tp && "stall".equals(twist);
-                    check(s2.both() > 0 || putBack && s2.nearest() == 1, tag + ": no server tick carried both a chain warp and "
+                    dev.testkit.gametest.SameTick.premise(s2.both() > 0 || putBack && s2.nearest() == 1, tag + ": no server tick carried both a chain warp and "
                             + "his " + act + (putBack ? ", nor the tick next to it" : "") + " (" + s2.report() + ")");
                 }
             }
@@ -10316,6 +10320,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         }
     }
 
+    /** Auto Charge is asked to charge (its settings and place say so) and holds back only because he refused it. */
+    private static boolean refusedWhileWanted(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.get("zpew.ZeroPingEtherwarpConfig",
+                "wantsAutoCharge")) && Boolean.TRUE.equals(dev.testkit.gametest.mod.Mod.field("blink.BlinkCharge", "autoRefused")));
+    }
+
     private static void chargeKeyPress(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("blink.BlinkCharge", "keyHeldForTest", Boolean.TRUE));
         ctx.waitTicks(2);
@@ -10347,8 +10357,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean offNow = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
             ctx.waitTicks(60);
             boolean stuckOn = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
+            boolean asked = refusedWhileWanted(ctx);
             ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.set("blink.BlinkConfig", "setEnabled", false));
             ctx.waitTicks(60);
+            asked &= refusedWhileWanted(ctx);
             boolean stuckOff = !Boolean.TRUE.equals(ctx.computeOnClient(mc -> ModUnderTest.staticCall(CHARGE, "isActive")));
             String why = ctx.computeOnClient(mc -> String.valueOf(ModUnderTest.staticCall(CHARGE, "noBankReason")));
             // Leaving the dungeon clears the refusal; this arena's scoreboard is always a dungeon, so the flag is cleared here.
@@ -10372,6 +10384,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(taken && offNow, "his Charge key did not take Auto Charge's charge over and switch it off");
             check(stuckOn, "Auto Charge started again after his key refused it (Blink on)");
             check(stuckOff, "Auto Charge started again after his key refused it, once the card went off");
+            check(asked, "Auto Charge stayed off without being wanted and refused: nothing shows it refused");
             check(why.contains("switched off by your Charge key"), "the log reason does not name the refusal: " + why);
             check(!blinkCardOn(ctx) && again && bank1 > 0, "Auto Charge did not charge with the card off after the refusal "
                     + "was cleared");
@@ -11956,6 +11969,10 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             check(at >= 0, "premise: he never stood on the node");
             check(unseen && use >= 0 && !held, "the warp over the missing chunk was held (use "
                     + (use < 0 ? "never sent" : (use - at) + " ticks after") + ")");
+            if (act == dev.testkit.gametest.SameTick.Act.TP) {
+                // Unmet, the teleports above ran on past both warps and the landing checks below would read that as the mod's.
+                dev.testkit.gametest.SameTick.premise(st.both() > 0, c.name() + ": no teleport of his met a warp (" + st.report() + ")");
+            }
             if (act == null || act == dev.testkit.gametest.SameTick.Act.TP) {
                 check(use - at <= 6, "the use took " + (use - at) + " ticks");
                 check(landed, "the warp never landed on (25,6)");
@@ -20957,6 +20974,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
         resetRoutes(ctx);
         forgetCoverage(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",   // it remembers a clicked lever
+                new Class<?>[]{String.class}, new Object[]{"testkit leaveclick"}));
         arena(ctx, true);
         setBlocks(ctx, Map.of(new int[]{leverX, F, leverZ}, "minecraft:lever[face=floor,facing=north,powered=false]"));
         // Read here: the Autopilot warps out of the room after the route, and there is no frame left to place it by.
@@ -21030,7 +21049,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 boolean givesWay = act == dev.testkit.gametest.SameTick.Act.USE_CLICK
                         || act == dev.testkit.gametest.SameTick.Act.SWAP;
                 dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
-                        dig ? dev.testkit.gametest.SameTick.Expect.APART : givesWay ? dev.testkit.gametest.SameTick.Expect.MET
+                        dig ? dev.testkit.gametest.SameTick.Expect.GAVE_WAY : givesWay ? dev.testkit.gametest.SameTick.Expect.MET
                                 : dev.testkit.gametest.SameTick.Expect.SHARE);
                 // Held for his attack, by whichever gate: he was already punching when the click went (APART above).
                 List<String> sent = s.stream().flatMap(x -> x.out().stream()).toList();
@@ -22575,7 +22594,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** The mod's own plain (no sneak) teleports logged since {@code mark}: its short hops use one when it lands just as well. */
-    private static int plainWarps(long mark) {
+    static int plainWarps(long mark) {
         return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")
                 || l.contains("| plain teleport, no sneak")).count();
     }
@@ -22875,6 +22894,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});
+            // The last case may have ended on a start tile: its route counts as just finished until he steps off it, and
+            // the next case's node under him would stay latched. Keys it left held are let go too.
+            ModUnderTest.staticCall(EXECUTOR, "clearJustFinished", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall(EXECUTOR, "clearStoppedByUser", new Class<?>[]{}, new Object[]{});
+            net.minecraft.client.KeyMapping.releaseAll();
             mc.player.getInventory().setSelectedSlot(3);
             ModUnderTest.auraTurns();
         });

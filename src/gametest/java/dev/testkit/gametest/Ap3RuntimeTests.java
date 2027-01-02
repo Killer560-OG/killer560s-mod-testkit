@@ -155,6 +155,8 @@ public class Ap3RuntimeTests implements FabricClientGameTest {
             Ap3AlignEnd1201Cases.register(s);
             // mod ap3-stairs-1026: stairs, half-step spirals, lava beside and under the align.
             Ap3Stairs1026Cases.register(s);
+            // mod ap3-edge-nojump-0101: the edge modifier over a half-step and a drop.
+            Ap3EdgeStep0101Cases.register(s);
             // mod answers-ghost-1212: a dungeon ghost drives no route.
             Ap3Ghost1212Cases.register(s);
             // mod ap3-shotsteer-1027: AP3 steers every shot tick; a momentum-keeping charge.
