@@ -171,6 +171,7 @@ public final class Session {
                 leaveDungeon(ctx);
                 setup.build(server, session);
                 ctx.waitTicks(40);
+                Scenario.settle(ctx);
                 body.run(session);
                 leaveDungeon(ctx);
                 if (session.passed + session.failed == 0) {

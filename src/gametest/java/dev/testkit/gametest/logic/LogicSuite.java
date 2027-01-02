@@ -76,6 +76,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.ahead(Map.of("1214-logic-box-style-check", BoxStyleCheckCases::check));
         CoreOnlyBootCases.run(ctx);
         PickedJarCases.run(ctx);
+        SwapSafetyCases.run(ctx);
         FeaturePage1224Cases.run(ctx);
         PickedDraw1222Cases.run(ctx);
         LogicCase.runOffClient(ctx, "1223-logic-luck-accounts", c -> LuckAccounts1223Cases.accounts(ctx, c));
@@ -380,6 +381,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1224-logic-ap-userstop", ApUserStop1224Cases::userStop);
         LogicCase.run(ctx, "1225-logic-ap-paused-mark", ApPaused1225Cases::dropped);
         LogicCase.run(ctx, "1230-logic-ap-laststep", ApPaused1225Cases::lastStep);
+        LogicCase.run(ctx, "1231-logic-ac-quizstart", QuizStart1231Cases::failedTrips);
         LogicCase.runOffClient(ctx, "1216-logic-costsamples-coalesce", CostSamplesCoalesce1216Cases::coalesce);
         LogicCase.runOffClient(ctx, "1222-logic-costsamples-early", SharedLoss1222Cases::costSamplesEarly);
         LogicCase.runOffClient(ctx, "1222-logic-practice-early", SharedLoss1222Cases::practiceEarly);

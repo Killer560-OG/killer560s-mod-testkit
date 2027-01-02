@@ -1353,6 +1353,16 @@ final class Doc1018MenuHudCases {
         Object cfg = Mod.cfg(cfgCls);
         boolean wasOn = (Boolean) Mod.call(cfg, "getEnabledRaw");
         try {
+            c.onClient(mc -> {
+                Mod.call(cfg, "setEnabled", false);
+                return null;
+            });
+            List<String> off = labels(c, "ChatHiderTab");
+            c.check(!has(off, "Hide Ban Announcements"), "Hide Ban Announcements shows while Chat Hider is off: " + off);
+            c.onClient(mc -> {
+                Mod.call(cfg, "setEnabled", true);
+                return null;
+            });
             List<String> l = labels(c, "ChatHiderTab");
             c.check(has(l, "Hide Ban Announcements"), "the Chat Hider tab has no Hide Ban Announcements row: " + l);
             String[] watchdog = {

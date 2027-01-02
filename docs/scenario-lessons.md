@@ -1136,6 +1136,10 @@ baseline per Minecraft version first, see docs/scenario-lessons.md).
   GroundSpoof + Simulation flags (1850). 2762's flake was a mod bug (the flipper bought twice through its own clicked
   Confirm page) and 890's half was one too (a refused Windows file replace dropped the Croesus save): a flaky case is
   worth reading for a real race before the test gets the blame.
+- Simulation .150944 on the first steps after a far teleport is GrimAC and plain vanilla input, not the mod: it teleports him
+  again on every move until his chunk has loaded, and a W press near the end of that flags (0101-tpwalk with TESTKIT_SETTLE=0
+  does it with -NoMod too). `Scenario.settle` waits for 25 ticks without a teleport; every Session calls it before its first
+  case. A case that teleports him far itself calls it before he walks.
 - 1021-theme-music/-font/-bg-import/-sound-import (`ui/ThemeExtrasSuite`, mod themes-1021): each menu theme's own music
   (the sound engine's channel and its answer, not the muted speakers), font (built id and the menu's text widths), and
   imported GIF/video background (draw and upload counters plus the title screen's own pixels) and music (the mod's

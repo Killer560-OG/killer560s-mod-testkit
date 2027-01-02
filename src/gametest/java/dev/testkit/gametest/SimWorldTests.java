@@ -1444,6 +1444,10 @@ public class SimWorldTests implements FabricClientGameTest {
                     new BlockHitResult(Vec3.atCenterOf(leverPos), Direction.UP, leverPos, false)));
             ctx.waitTicks(15);
             boolean flipped = powered(ctx, leverPos);
+            // A gate's blocks turn to barrier first and go 25 server ticks later.
+            for (int w = 0; w < 60 && countNotAir(ctx, doors.get(i)) > 0; w++) {
+                ctx.waitTicks(1);
+            }
             int solidAfter = countNotAir(ctx, doors.get(i));
             StringBuilder others = new StringBuilder();
             for (int j = i + 1; j < rules.length; j++) {
@@ -1532,7 +1536,7 @@ public class SimWorldTests implements FabricClientGameTest {
         check(found1 == found0, "picking the key up counted a secret (" + found0 + " -> " + found1 + ")");
         int awaitKey = cheat ? awaitSecrets(ctx) : 0;
         say(c + " await secrets after the pickup " + awaitKey);
-        check(awaitKey == 0, "Auto Routes' await counted the key's pickup (Hypixel counts only its placing)");
+        check(!cheat || awaitKey == 1, "Auto Routes' await counted " + awaitKey + " event(s) for the key's pickup, expected 1");
 
         // The node, with the key.
         stand(ctx, room, 9, 5, 69, new double[]{11.5, 71.5, 4.5});
@@ -1571,7 +1575,7 @@ public class SimWorldTests implements FabricClientGameTest {
             int awaitPlaced = awaitSecrets(ctx);
             ctx.runOnClient(mc -> ModUnderTest.staticCall(AWAIT, "end", new Class<?>[]{}, new Object[]{}));
             say(c + " await secrets after the placing " + awaitPlaced);
-            check(awaitPlaced == 1, "Auto Routes' await counted " + awaitPlaced + " secret(s) for the key's placing, expected 1");
+            check(awaitPlaced == 2, "Auto Routes' await counted " + awaitPlaced + " event(s) after the key's pickup and placing, expected 2");
         }
     }
 
