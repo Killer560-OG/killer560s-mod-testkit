@@ -87,12 +87,12 @@ final class SimLeapSpots1117 {
         put("S3", "HEALER", 1.200, 119.0, 93.472, 90.1, 17.9);
         put("S3", "BERSERKER", 18.649, 121.5, 91.300, -1.3, -10.2);
         put("S3", "ARCHER", 1.148, 109.0, 77.841, -168.5, -8.7);
-        put("S3", "MAGE", 54.5, 115.0625, 50.5, -0.5, -2.6);
+        put("S3", "MAGE", 54.5, 115.0625, 50.5, 179.5, -2.6);
         put("S4", "TANK", 41.431, 109.0, 32.975, -177.6, 16.8);
         put("S4", "ARCHER", 44.105, 121.0, 31.766, -173.0, 27.9);
         put("S4", "BERSERKER", 67.224, 109.0, 32.907, -178.5, 20.5);
         put("S4", "HEALER", 72.678, 115.0, 45.725, 1.7, 25.9);
-        put("S4", "MAGE", 54.367, 115.0, 58.454, -0.1, -0.6);
+        put("S4", "MAGE", 54.367, 115.0, 58.454, 179.9, -0.6);
         put("P4", "HEALER", 54.5, 5.0, 76.5, 179.9, -2.3);
         put("P4MAGE", "HEALER", 88.472, 6.0, 95.780, -110.2, 1.7);
         // F7 Necron: every class goes to BossSpots "necron" (/tpto necron), its yaw 180 and a level look.
@@ -154,6 +154,8 @@ final class SimLeapSpots1117 {
     private static Map<String, Integer> openMenu(ClientGameTestContext ctx, Map<String, String> classOf, int wait) {
         if (wait > 0) ctx.waitTicks(wait);
         SimLeap1116.use(ctx);
+        // the first menu after an arena build can take longer than use's own wait
+        for (int t = 0; t < 60 && SimLeap1116.heads(ctx).isEmpty(); t++) ctx.waitTicks(1);
         Map<String, Integer> slots = new HashMap<>();
         ctx.runOnClient(mc -> {
             for (int i = 0; i < 36; i++) {

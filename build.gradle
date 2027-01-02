@@ -814,6 +814,7 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// map code a line, each replayed once, -PfullclearPlan=<Auto Secret RoomPlan constant> (a jar without it: ignored),
 	// -PfullclearNoTraps=true plans floors without a trap room.
 	// -PfullclearSeed=N holds the mimic, the maze and the other rolls of a floor, the same for every jar (compare two jars with it).
+	// -PfullclearRush=NONE turns Blood Rush off, so the wither doors are still shut when the Autopilot plans (default CLEAR, his flow).
 	// 131e-sim-ac-1020: -PacCode=<map code> replays the floor a first run printed.
 	// 1020-sim-ac-speed: -PacsCodes=<file> (one map code a line) or -PacsRuns=N fresh floors, -PacsMobs=N live starred mobs
 	// a tile, -PacsHp=H their health, -PacsWalk=true walking, -PacsHype=true a Hyperion too, -PacsMinutes=M a floor's limit,
@@ -823,7 +824,7 @@ tasks.matching { it.name == "runClientGameTest" }.configureEach {
 	// 1104-sim-spawnload: -PspawnloadReps=N rounds (default 3).
 	["fullclearRuns", "fullclearCode", "fullclearOut", "fullclearMobs", "fullclearCodes", "fullclearPlan", "fullclearNoTraps", "acCode",
 	 "acsCodes", "acsRuns", "acsMobs", "acsHp", "acsWalk", "acsHype", "acsHypeWeapon", "acsWeapon", "acsMinutes", "acsPing", "fullclearLive",
-	 "fullclearLiveHp", "fullclearEntity", "fullclearReveal", "fullclearSeed", "mobfloorCode", "mobfloorWeapon", "mobfloorMinutes", "fullclearMobFloor", "spawnloadReps", "doorPin", "acpFloors", "acpModes"].each { k ->
+	 "fullclearLiveHp", "fullclearEntity", "fullclearReveal", "fullclearSeed", "fullclearRush", "mobfloorCode", "mobfloorWeapon", "mobfloorMinutes", "fullclearMobFloor", "spawnloadReps", "doorPin", "acpFloors", "acpModes"].each { k ->
 		if (project.hasProperty(k)) {
 			systemProperty "testkit.${k}", project.property(k)
 		}

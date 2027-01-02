@@ -254,6 +254,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1223-logic-updater-file-checks", FileChecks1223Cases::updater);
         LogicCase.runOffClient(ctx, "1223-logic-picks-file", FileChecks1223Cases::picks);
         LogicCase.runOffClient(ctx, "1223-logic-web-address", FileChecks1223Cases::webAddress);
+        LogicCase.runOffClient(ctx, "1223-logic-updater-folder", FileChecks1223Cases::updaterFolder);
         // ---- end Auto Update
         // ---- settings that were not read are not saved over (mod auditdata-1223), client thread
         LogicCase.run(ctx, "1223-logic-config-held", HeldFiles1223Cases::config);
@@ -353,6 +354,7 @@ public class LogicSuite implements FabricClientGameTest {
         // ---- aim bank player (mod aimbank-player-1127): Java player vs the Python reference, and the no-download fallback
         LogicCase.run(ctx, "1127-logic-aimbank-ref", AimBankCases::ref);
         LogicCase.runOffClient(ctx, "1127-logic-aimbank-fallback", AimBankCases::fallback);
+        LogicCase.runOffClient(ctx, "1231-logic-aimbank-download", AimBankDownload1231Cases::download);
         LogicCase.runOffClient(ctx, "1119-logic-translit", TranslitCases::translit);
         LogicCase.runOffClient(ctx, "1121-apmenu-logic-migrate", ApMenu1121Cases::migrate);
         LogicCase.runOffClient(ctx, "1126-logic-autopilot-instaclear", Autopilot1126Cases::instaClear);
@@ -378,6 +380,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1224-logic-ap-userstop", ApUserStop1224Cases::userStop);
         LogicCase.run(ctx, "1225-logic-ap-paused-mark", ApPaused1225Cases::dropped);
         LogicCase.run(ctx, "1230-logic-ap-laststep", ApPaused1225Cases::lastStep);
+        LogicCase.run(ctx, "1231-logic-ac-quizstart", QuizStart1231Cases::failedTrips);
         LogicCase.runOffClient(ctx, "1216-logic-costsamples-coalesce", CostSamplesCoalesce1216Cases::coalesce);
         LogicCase.runOffClient(ctx, "1222-logic-costsamples-early", SharedLoss1222Cases::costSamplesEarly);
         LogicCase.runOffClient(ctx, "1222-logic-practice-early", SharedLoss1222Cases::practiceEarly);
@@ -426,6 +429,8 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.runOffClient(ctx, "1209-logic-icepath-hitbox-style", IcePathHitbox1208Cases::style);
         LogicCase.runOffClient(ctx, "1208-logic-icepath-clip", IcePathClip1208Cases::clip);
         LogicCase.runOffClient(ctx, "1129-logic-autopilot-score-overshoot", ScoreOvershoot1129Cases::overshoot);
+        LogicCase.run(ctx, "0101-logic-ap-needmet", NeedMet0101Cases::needMet);
+        LogicCase.run(ctx, "0101-logic-ap-gappuzzle", GapPuzzle0101Cases::gapPuzzle);
         LogicCase.runOffClient(ctx, "1130-logic-ap-bloodany", BloodAny1130Cases::bloodAny);
         LogicCase.runOffClient(ctx, "1201-logic-acplay-insta", AcPlay1201Cases::insta);
         LogicCase.run(ctx, "1204-logic-key-chat-rank", KeyChat1204Cases::rank);
@@ -454,6 +459,7 @@ public class LogicSuite implements FabricClientGameTest {
         LogicCase.run(ctx, "1223-logic-quiz-servers", QuizLearn1223Cases::servers);
         LogicCase.run(ctx, "1223-logic-quiz-update", QuizLearn1223Cases::update);
         LogicCase.run(ctx, "1223-logic-quiz-minions", QuizLearn1223Cases::minions);
+        LogicCase.run(ctx, "1231-logic-quiz-minions69", QuizMinions1231Cases::alphaTable);
         LogicCase.run(ctx, "1223-logic-quiz-file", QuizLearn1223Cases::file);
         LogicCase.run(ctx, "1223-logic-quiz-clock", QuizLearn1223Cases::clock);
         LogicCase.run(ctx, "1225-logic-golemforge", Golemforge1225Cases::golemforge);
@@ -597,6 +603,7 @@ public class LogicSuite implements FabricClientGameTest {
                 LogicCase.run(ctx, "1116-logic-splitlag-freeze-in-stall", LagLag1105Cases::splitFreezeInStall);
                 LogicCase.run(ctx, "1104-logic-serverlag-grim", TickFix2Cases::serverLagGrim);
                 LogicCase.run(ctx, "363-logic-roof-cover", RoofCoverCases::roofCover);
+                LogicCase.run(ctx, "1231-logic-screenshot-mac-command", MacShot1231Cases::command);
                 LogicCase.run(ctx, "1209-logic-p4platform-per-block", P4BlockCases::perBlock);
                 LogicCase.run(ctx, "1130-logic-shotcd-auto", ShotCd1130Cases::shotCd);
                 LogicCase.run(ctx, "1130-logic-shotcd-latency", ShotCd1130Cases::latency);

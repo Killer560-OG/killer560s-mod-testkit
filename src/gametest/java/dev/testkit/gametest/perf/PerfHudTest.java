@@ -103,10 +103,12 @@ public class PerfHudTest implements FabricClientGameTest {
             // ---- allocation ----
             Phase p = PerfBench.measure(ctx, "HUD ON", 300, cal);
             report.add(p.line());
-            // Most of a draw is vanilla's glyphs (per character, every frame). Main 69505e45 measured 13,375 B per Score
-            // Calculator draw (its lines rebuilt each frame) against 11,712 here; Advanced Position's draw is nearly all
-            // glyphs either way (7,607 / 7,476), so it is only required to draw - its cache is checked above.
-            budget(p, "score_calculator", 12500, failures, report);
+            // Most of a draw is vanilla's glyphs (per character, every frame), so Score Calculator's is held to what
+            // drawing its own text costs plus 800 B: rebuilding the lines each frame is some 1,600 B more. Advanced
+            // Position's is only required to draw - its cache is checked above.
+            double text = ctx.computeOnClient(mc -> scoreTextBytes(mc));
+            report.add(String.format(Locale.ROOT, "Score Calculator's text alone: %.0f B/draw", text));
+            budget(p, "score_calculator", (int) text + 800, failures, report);
             budget(p, "advanced_position", 20000, failures, report);
 
             Map<String, double[]> direct = ctx.computeOnClient(mc -> directAllocations());
@@ -426,10 +428,9 @@ public class PerfHudTest implements FabricClientGameTest {
                                     + (got.isEmpty() || want.isEmpty() ? "" : "\n    first got  " + got.get(0)
                                     + "\n    first want " + want.get(0)));
                         }
-                        int allowed = opacity < 100 ? 2 : 1;
-                        if (elements[0] > allowed) {
+                        if (elements[0] > 1) {
                             fails.add(what + ": " + elements[0] + " render-state elements for an empty inventory's panel,"
-                                    + " want " + allowed + " (one batch" + (allowed == 2 ? " plus the dim quad" : "") + ")");
+                                    + " want 1 (one batch)");
                         }
                     }
                 }
@@ -494,9 +495,6 @@ public class PerfHudTest implements FabricClientGameTest {
                 }
                 out.add(vanillaFill(mc, right - 1, top, right, bot, color));
             }
-        }
-        if (opacity < 100) {
-            out.add(vanillaFill(mc, 0, 0, w, h, withAlpha(0x000000, (100 - opacity) * 4 / 5)));
         }
         out.removeIf(java.util.Objects::isNull);
         return out;
@@ -619,6 +617,36 @@ public class PerfHudTest implements FabricClientGameTest {
     }
 
     // ---- direct allocation ----
+
+    /** What vanilla allocates to submit the strings the Score Calculator draws now. */
+    private static double scoreTextBytes(net.minecraft.client.Minecraft mc) {
+        Object cfg = Mod.cfg("scorecalc.ScoreCalculatorConfig");
+        List<String> text = new ArrayList<>();
+        List<Integer> color = new ArrayList<>();
+        for (Object line : (List<?>) Mod.staticCall("scorecalc.ScoreCalculatorFeature", "lines", cfg, false)) {
+            for (Object segment : (List<?>) line) {
+                text.add((String) Mod.call(segment, "text"));
+                color.add((Integer) Mod.call(segment, "color"));
+            }
+        }
+        if (text.isEmpty()) {
+            throw new AssertionError("the Score Calculator has no lines to draw");
+        }
+        String[] strings = text.toArray(new String[0]);
+        int[] colors = color.stream().mapToInt(c -> 0xFF000000 | c).toArray();
+        boolean shadow = (Boolean) Mod.call(cfg, "isTextShadow");
+        int[] drawn = {strings.length};
+        Runnable draw = () -> {
+            var g = new net.minecraft.client.gui.GuiGraphicsExtractor(mc,
+                    new net.minecraft.client.renderer.state.gui.GuiRenderState(), -1, -1);
+            for (int i = 0; i < drawn[0]; i++) {
+                g.text(mc.font, strings[i], 10, 160 + i * 10, colors[i], shadow);
+            }
+        };
+        double all = perCall(draw)[0];
+        drawn[0] = 0;
+        return all - perCall(draw)[0]; // less the fresh render state each call needs
+    }
 
     private static Map<String, double[]> directAllocations() {
         Map<String, double[]> out = new LinkedHashMap<>();

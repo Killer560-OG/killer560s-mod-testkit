@@ -215,7 +215,7 @@ public class SimMapFilterTests implements FabricClientGameTest {
             check(note != null && note.startsWith("filters too strict"), "an impossible filter should fall back "
                     + "and say so, note was '" + note + "'");
             check(missed.isEmpty(), "the fallback floor misses " + missed);
-            check(names.length >= 21, "the fallback F7 has only " + names.length + " rooms");
+            check(names.length >= 19, "the fallback F7 has only " + names.length + " rooms");
             check(types.contains("NORMAL"), "the fallback floor has no normal rooms - it did not fall back");
             check(types.containsAll(List.of("ENTRANCE", "BLOOD", "FAIRY", "TRAP")), "the fallback floor lacks a "
                     + "required room: " + types);

@@ -99,7 +99,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
             new Case("1223-exit-icepath", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
             new Case("1223-exit-icefill", "Ice Fill", "setAutoIceFillEnabled", "IceFillSolverConfig", "SimIceFillPuzzle", 2, 0),
             new Case("1223-exit-tictactoe", "Tic Tac Toe", "setAutoTicTacToeEnabled", "TicTacToeSolverConfig", "SimTicTacToePuzzle", 4, 0),
-            new Case("1223-exit-weirdos", "Three Weirdos", "setAutoWeirdosEnabled", "WeirdosSolverConfig", "SimQuizPuzzle", 1, 0),
+            new Case("1223-exit-weirdos", "Three Weirdos", "setAutoWeirdosEnabled", "WeirdosSolverConfig", "SimWeirdosPuzzle", 1, 0),
             new Case("1223-exit-higherblaze", "Higher Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
             new Case("1223-exit-lowerblaze", "Lower Blaze", "setAutoBlazeEnabled", "BlazeSolverConfig", "SimBlazePuzzle", 1, 0),
             new Case("1223-icepath-speed", "Ice Path", "setAutoIcePathEnabled", "IcePathSolverConfig", "SimIcePathPuzzle", 1, 0),
@@ -624,8 +624,7 @@ public class SimChestExit1223Tests implements FabricClientGameTest {
 
     /** Every lid is up, or for the rooms the sim itself ends on the click, the sim calls the puzzle solved. */
     private static boolean done(Case c) {
-        return c.room.startsWith("Ice ") || blaze(c) ? LIDS.size() >= c.clicks : (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle,
-                "Three Weirdos".equals(c.room) ? "isWeirdosComplete" : "isComplete");
+        return c.room.startsWith("Ice ") || blaze(c) ? LIDS.size() >= c.clicks : (Boolean) Mod.staticCall("roomsim.puzzles." + c.puzzle, "isComplete");
     }
 
     private static ItemStack item(String id) {
