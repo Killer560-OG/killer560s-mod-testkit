@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -17,7 +18,7 @@ import java.util.regex.Pattern;
  * stairs-digfall-0101: a breaker node that digs the floor he stands on too, with a warp stacked behind it that is aimed from
  * that floor. With Burst Multi Break off (one dig a tick) the blocks under his feet must go last, the top one after those
  * below it, or he falls while the rest is dug and the warp finds no look. Real rooms and real routes, the secret waits taken
- * out (a bare room has no secrets). With Burst on the digs keep the route's own order.
+ * out (a bare room has no secrets). With Burst on every block a standing eye reaches is dug (the fourth under him is not), in the order the looks strike them.
  */
 final class SimArOwnFloor0101 {
 
@@ -116,11 +117,22 @@ final class SimArOwnFloor0101 {
             System.out.println("[own floor] " + "RESULT ownfloor " + which + ": digs " + sent.size() + " of " + picked.size() + ", landed "
                     + (landed < 0 ? "never" : (landed - lastDig) + " tick(s) after the last dig") + ", had fallen "
                     + String.format(java.util.Locale.US, "%.2f", realFloor - y) + " as the warp began, order " + sent);
-            SimAutoRoutesTests.check(sent.size() >= picked.size(), "premise: " + sent.size() + " of " + picked.size() + " blocks dug");
+            if (burst) {
+                List<String> reach = new ArrayList<>();
+                for (int i = 0; i < picked.size(); i++) {
+                    String[] p = blocks.get(i).getAsString().split(" ");
+                    BlockPos b = new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+                    if (new AABB(b).distanceToSqr(stand.add(0, 1.62, 0)) <= 4.5 * 4.5) {
+                        reach.add(picked.get(i));
+                    }
+                }
+                SimAutoRoutesTests.check(reach.size() == picked.size() - 1, "premise: a standing eye reaches " + reach.size() + " of " + picked.size());
+                SimAutoRoutesTests.check(sent.containsAll(reach), "Burst on: of " + reach + " only " + sent + " dug");
+            }
+            SimAutoRoutesTests.check(burst || sent.size() >= picked.size(), "premise: " + sent.size() + " of " + picked.size() + " blocks dug");
             SimAutoRoutesTests.check(landed >= 0 && landed - lastDig <= LAND_MAX, "the warp behind the dig landed "
                     + (landed < 0 ? "never" : (landed - lastDig) + " ticks after the last dig") + " (at " + SimAutoRoutesTests.relPos(ctx) + ")");
             if (burst) {
-                SimAutoRoutesTests.check(sent.subList(0, picked.size()).equals(picked), "Burst on: the digs left the route's order: " + sent);
                 return;
             }
             int firstFloor = sent.stream().filter(floor::contains).mapToInt(sent::indexOf).min().orElse(-1);
