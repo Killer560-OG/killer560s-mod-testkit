@@ -42,7 +42,7 @@ final class ArPlainHop1230Cases {
 
     private static final int F = GrimAutoRoutesTests.F;
     /** Where the path stands: block x, feet y, block z. From a block six up onto the floor four away goes without sneak. */
-    private static final int[][] SPOTS = {{6, F, 6}, {16, F + 6, 6}, {20, F, 6}, {20, F + 6, 16}, {20, F, 20}, {10, F + 6, 20},
+    static final int[][] SPOTS = {{6, F, 6}, {16, F + 6, 6}, {20, F, 6}, {20, F + 6, 16}, {20, F, 20}, {10, F + 6, 20},
             {6, F, 20}};
 
     /** Every use: {client tick, 1 sent sneaking / 0 not}. */
@@ -117,7 +117,7 @@ final class ArPlainHop1230Cases {
         c.ctx().waitTicks(5);
     }
 
-    private static void stage(Session c, List<JsonObject> route) {
+    static void stage(Session c, List<JsonObject> route) {
         ClientGameTestContext ctx = c.ctx();
         item(c, false);
         GrimAutoRoutesTests.resetRoutes(ctx);
@@ -136,14 +136,14 @@ final class ArPlainHop1230Cases {
         return Math.toDegrees(Math.atan2(a[1] + 1.32 - (b[1] - 0.5), Math.hypot(b[0] - a[0], b[2] - a[2])));
     }
 
-    private static JsonObject node(String type, int[] at) {
+    static JsonObject node(String type, int[] at) {
         JsonObject o = GrimAutoRoutesTests.node(type, at[0], at[2], 0f, 0f);
         o.addProperty("y", (double) at[1]);
         return o;
     }
 
     /** A PATH node at spot {@code from} with one saved hop to each spot up to {@code to}. */
-    private static JsonObject path(int from, int to) {
+    static JsonObject path(int from, int to) {
         JsonObject o = node("PATH", SPOTS[from]);
         o.addProperty("planFrom", feet(SPOTS[from], 0));
         o.addProperty("planTo", feet(SPOTS[to], 0));
@@ -175,7 +175,7 @@ final class ArPlainHop1230Cases {
     }
 
     /** The server puts him on the path's first node, a block six up, with no sneak down. False when the route did not start. */
-    private static boolean open(Session c) {
+    static boolean open(Session c) {
         ClientGameTestContext ctx = c.ctx();
         GrimAutoRoutesTests.tpRel(ctx, 8.5, 12.5, 0f, 0f);
         ctx.waitTicks(30);
