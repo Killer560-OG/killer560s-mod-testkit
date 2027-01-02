@@ -435,6 +435,7 @@
 			"dev.testkit.gametest.SimPocketTwo1224Tests",
 			"dev.testkit.gametest.SimCryptDigout1231Tests",
 			"dev.testkit.gametest.SimPrisonStuck1231Tests",
+			"dev.testkit.gametest.SimAcShutIn0101Tests",
 			"dev.testkit.gametest.SimBoomWall1203Tests",
 			"dev.testkit.gametest.SimLoneBrick1231Tests",
 			"dev.testkit.gametest.SimBoomPlan1230Tests",

@@ -29,9 +29,9 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
     private static final String PREFIX = "1231-sim-prisonstuck-";
     private static final String CLEAR = "livemap.autoclear.ClearExecutor";
     /** Room-relative: where the route takes the chest. */
-    private static final double[] STAND = {6.5, 76.0, 22.5};
+    static final double[] STAND = {6.5, 76.0, 22.5};
     /** The lower of the opening's two blocks, open in the bundled capture. Shut, the planner's counts are the live log's (45 landings). */
-    private static final double[] OPENING = {2.5, 75.5, 17.5};
+    static final double[] OPENING = {2.5, 75.5, 17.5};
     static final String CODE = "MC2:CxUISWNlIEZpbGwIRW50cmFuY2UEUXVpeglTdXBlcnRhbGwFRmFpcnkHQnV0dG9ucwZNdXNldW0ETG9ncwpBcnJvdyBUcmFwBlJpdHVhbAVCbG9vZANQaXQIT2xkIFRyYXAJT3Zlcmdyb3duCVF1YWQgTGF2YQtQcmlzb24gQ2VsbAtTYXJjb3BoYWd1cw9QcmVzc3VyZSBQbGF0ZXMHR3Jhbml0ZQZHcmF2ZWwESGFsbAAUAQAUAQAUAQAUAQAUAQEAAAAVAgEAAAABAgAAAAACAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAMAwAAAAAGAgAGAgAGAgEAAAAFAwEAAAAEAgAEAgAEAgAMAwAAAAAGAgAGAgAGAgAAAAAAAAAAAAAEAgAEAgAEAgAMAwEAAAAGAgAGAgAGAgAAAAARAQAAAAAEAgAEAgAEAgAMAwAAAAAAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAEAAAAMAwAAAAAPAwEAAAAHAwAHAwAHAwAAAAATAwAAAAANAwAMAwAAAAAAAAAAAAAHAwAHAwAHAwAAAAEAAAAAAAAAAAAMAwAAAAAOAgEAAAAHAwAHAwAHAwEAAAASAgASAgASAgAAAAAAAAEAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAADAgEAAAAQAgAAAAAIAQEAAAAJAAEAAAAKAwMAAAALAA";
 
     @Override
@@ -170,7 +170,7 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
     }
 
     /** Waits until the mod says its graph is warm and holds the whole floor (15283 nodes on this one), for a second on end. */
-    private static boolean mapped(ClientGameTestContext ctx) {
+    static boolean mapped(ClientGameTestContext ctx) {
         int held = 0;
         for (int i = 0; i < 3600 && held < 20; i++) {
             ctx.waitTicks(1);
@@ -180,7 +180,7 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
         return held == 20;
     }
 
-    private static void opening(ClientGameTestContext ctx, BlockPos low, net.minecraft.world.level.block.Block block) {
+    static void opening(ClientGameTestContext ctx, BlockPos low, net.minecraft.world.level.block.Block block) {
         onServer(ctx, l -> {
             l.setBlockAndUpdate(low, block.defaultBlockState());
             l.setBlockAndUpdate(low.above(), block.defaultBlockState());
@@ -188,7 +188,7 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
     }
 
     /** Client thread. */
-    private static Vec3 prison(double... rel) {
+    static Vec3 prison(double... rel) {
         Object layout = Mod.staticCall("livemap.DungeonLayout", "capture");
         for (int r = 0; r < (Integer) Mod.call(layout, "roomCount"); r++) {
             if ("Prison Cell".equals(Mod.call(layout, "name", r))) {
@@ -205,7 +205,7 @@ public class SimPrisonStuck1231Tests implements FabricClientGameTest {
         throw new AssertionError("no Prison Cell on the map");
     }
 
-    private static void onServer(ClientGameTestContext ctx, java.util.function.Consumer<net.minecraft.server.level.ServerLevel> act) {
+    static void onServer(ClientGameTestContext ctx, java.util.function.Consumer<net.minecraft.server.level.ServerLevel> act) {
         AtomicReference<Boolean> done = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();

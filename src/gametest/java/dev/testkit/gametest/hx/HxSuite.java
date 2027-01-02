@@ -307,6 +307,7 @@ public class HxSuite implements FabricClientGameTest {
                     HxBeamsExit1129Cases.register(s);
                     HxChestExit1223Cases.register(s);
                     HxTallExit1229Cases.register(s);
+                    HxShutBoom0101Cases.register(s);
                     HxIcePath1223Cases.register(s);
                     // Reward chest step closes the window it opened itself, waits on his own screen (1126-same-rewardchest-close-*, 1126-rewardchest-player-screen).
                     HxRewardChestClose1126Cases.register(s);
