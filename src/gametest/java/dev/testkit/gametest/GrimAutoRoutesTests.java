@@ -1097,6 +1097,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             ArPlainHop1230Cases.register(s); // a path's short hops without sneak (62-argrim-1230-plainhop*)
             F2Corrections1231Cases.register(s); // his 12-31 F2 corrections (62-argrim-1231-shorthop, -lateack)
+            SlotLimit0101Cases.register(s); // one slot change a tick, his own teleport at the start (62-argrim-0101-oneslot*, -owntp*, -clickup)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             TeleportFall0101Cases.register(s); // a small teleport up he falls back from (62-argrim-0101-tpfall*)
