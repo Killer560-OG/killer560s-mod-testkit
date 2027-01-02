@@ -29,6 +29,17 @@ public class MixinServerGamePacketListener {
     @Shadow
     public ServerPlayer player;
 
+    @Shadow
+    private net.minecraft.world.phys.Vec3 awaitingPositionFromClient;
+
+    /** Vanilla returns without using the block while its own teleport is unanswered, so no use event fires. */
+    @Inject(method = "handleUseItemOn", at = @At("HEAD"))
+    private void testkit$recordIgnoredUse(net.minecraft.network.protocol.game.ServerboundUseItemOnPacket packet, CallbackInfo ci) {
+        if (HxBridge.onServerThread() && awaitingPositionFromClient != null) {
+            HxEvents.useIgnored(player);
+        }
+    }
+
     @Inject(method = "handleContainerClick", at = @At("HEAD"), cancellable = true)
     private void testkit$recordClick(ServerboundContainerClickPacket packet, CallbackInfo ci) {
         if (!HxBridge.onServerThread()) {

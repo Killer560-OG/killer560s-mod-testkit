@@ -284,6 +284,9 @@ Movement and click cases (`.claude/rules/cases-grim.md`):
 - In a same-tick case repeat his clicks at the held pace (every 4th tick; every 3rd in a Lever Aura attack case), not
   every 2nd, which starves the aura. Under lag Blink Charge holds its shot: keep his keys held until it goes. Close a
   `SameTick` before `stopSampling`.
+- A new same-tick row: judge with `SameTick.judge` (or `st.check`, `SameTick.premise` for its own "the two met" assert)
+  and register it as `c -> SameTickActs.tries(c, () -> row(c))`, the row building its own setup each run. A row that
+  never met ends PREMISE (case setup, still red). `Expect.GAVE_WAY` is for a feature that rightly holds for his action.
 - `HxAbilities` treats a carpet as SOLID, as the mod does (killer560, 2026-11-02): no passable carpets.
 
 ## What a clean run means

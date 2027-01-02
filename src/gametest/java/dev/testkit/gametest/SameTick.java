@@ -55,6 +55,11 @@ import java.util.function.Predicate;
  * </ul>
  * Packets sent while the player's action runs (or, for SWAP / ATTACK / DIG, the packet vanilla sends for it next tick)
  * are his, except the {@link #NEVER_HIS} types; a teleport accept is marked (T) and is neither. Everything else matching the case's predicate is the feature's.
+ *
+ * <p>A row whose two never met is its setup's fault, not the mod's: it fails as {@link PremiseError}. Register such a row as
+ * {@code c -> SameTickActs.tries(c, () -> row(c))}: the row sets itself up again, and from the second try on his action also
+ * goes in the tick before the one the feature really sent in (then behind it, or a tick earlier). The row must start from
+ * its own setup each time and judge with {@link #judge}, {@link #check} or {@link #premise}.
  */
 public final class SameTick implements AutoCloseable {
 
@@ -84,6 +89,90 @@ public final class SameTick implements AutoCloseable {
     private static final Identifier LATE = Identifier.parse("testkit:sametick_late");
     private static boolean hooked;
     private static volatile SameTick active;
+    /** The one started last, closed or not, for {@link PremiseError}'s report. */
+    private static SameTick latest;
+    /** Client ticks (from a start) the last try's feature sent in, and which retry this is; null outside a retry. */
+    private static int[] aim;
+    private static int retry;
+
+    private int clientTick;
+    private int armedAt;
+    private final List<Integer> featureAt = new ArrayList<>();
+    private final List<Integer> hisAt = new ArrayList<>();
+    private final int[] aimAt = aim;
+    private final int aimRetry = retry;
+    private boolean aimed;
+    private int aimShots;
+
+    /** His action never met the feature's: nothing was tested, which is the row's setup and not the mod. */
+    public static final class PremiseError extends AssertionError {
+        final String offsets;
+
+        PremiseError(String message) {
+            super("PREMISE: " + message);
+            SameTick s = latest;
+            offsets = s == null ? "no SameTick" : s.offsets();
+        }
+    }
+
+    /** {@code ok} is the row's own proof that the two met; else the row is set up again ({@link SameTickActs#tries}). */
+    public static void premise(boolean ok, String message) {
+        if (!ok) throw new PremiseError(message);
+    }
+
+    /** {@link #verdict(String, boolean)} judged: never met is a {@link PremiseError}, anything else it says is a failure. */
+    public void check(String what, boolean apart) {
+        String why = verdict(what, apart);
+        if (why == null) return;
+        premise(apart || act.lateKey() || act == Act.KEY_OPEN_CLICK ? done > 0 && playerWindows() > 0 : both() > 0, why);
+        throw new AssertionError(why);
+    }
+
+    /** Aims the next try's SameTick at the ticks the feature sent in this time; {@code n} 0 clears. */
+    static void aimRetry(int n) {
+        SameTick s = latest;
+        retry = n;
+        if (n == 0 || s == null) {
+            aim = null;
+            return;
+        }
+        // The send either side of the tick his action was armed in (an arming signal read a tick late is the usual miss).
+        int before = -1;
+        int after = -1;
+        synchronized (s.window) {
+            for (int t : s.featureAt) {
+                if (t <= s.armedAt) before = t;
+                else if (after < 0) after = t;
+            }
+        }
+        if (before >= 0 || after >= 0) aim = new int[]{before, after};
+    }
+
+    private String offsets() {
+        synchronized (window) {
+            return "nearest " + nearest + " server tick(s), feature sent in client tick(s) " + featureAt + ", his input in "
+                    + hisAt + " (armed at " + armedAt + ")";
+        }
+    }
+
+    /** On a retry: whether this phase of this client tick is one of the aimed ones. */
+    private boolean aimedNow(boolean atEnd) {
+        if (aimAt == null || aimShots >= 4 || act == Act.USE_FIRST || met()) return false;
+        // Behind the feature's packet is where a scroll or a menu click can be; a key is only ever pressed between ticks.
+        // A bare use ahead of a block click is an order no client sends (see USE_CLICK), so USE only ever goes behind.
+        boolean behind = act == Act.USE || aimRetry >= 2 && (act == Act.OPEN_CLICK || act == Act.CLICK || act == Act.SCREEN_CLICK);
+        for (int f : aimAt) {
+            if (f < 0) continue;
+            if (behind) {
+                synchronized (window) {
+                    if (!atEnd && winFeature && Math.abs(clientTick - f) <= 1) return true;
+                }
+            } else if (atEnd && clientTick == f - aimRetry) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private final Act act;
     private final int every;
@@ -220,7 +309,8 @@ public final class SameTick implements AutoCloseable {
             ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, LATE);
             ClientTickEvents.START_CLIENT_TICK.register(LATE, mc -> {
                 SameTick s = active;
-                if (s != null && (s.act == Act.USE || s.behindFeature)) s.inject(mc);
+                if (s != null && s.aimedNow(false)) s.injectAimed(mc);
+                else if (s != null && (s.act == Act.USE || s.behindFeature)) s.inject(mc);
                 if (s != null && s.act == Act.USE_CLICK && s.gapMs == 0) s.sendClick(mc);
                 if (s != null && s.act == Act.KEY_OPEN_CLICK && !s.pressFirst) s.pressInventory(mc);
             });
@@ -233,7 +323,10 @@ public final class SameTick implements AutoCloseable {
             ClientTickEvents.END_CLIENT_TICK.register(mc -> {
                 SameTick s = active;
                 if (s != null && s.act == Act.SWAP) s.checkTakenBack(mc);
-                if (s != null && s.act != Act.USE && s.act != Act.USE_FIRST && !s.behindFeature) s.inject(mc);
+                if (s == null) return;
+                if (s.aimedNow(true)) s.injectAimed(mc);
+                else if (s.act != Act.USE && s.act != Act.USE_FIRST && !s.behindFeature) s.inject(mc);
+                s.clientTick++;
             });
         }
         SameTick s = new SameTick(act, every, feature, slotA, slotB);
@@ -241,7 +334,18 @@ public final class SameTick implements AutoCloseable {
         if (act == Act.TP) PacketTrace.inTap = s.inTap = s::onReceived;
         dev.testkit.harness.HeldProbe.sink = s::onHeld;
         active = s;
+        latest = s;
         return s;
+    }
+
+    private void injectAimed(Minecraft mc) {
+        aimShots++;
+        aimed = true;
+        try {
+            inject(mc);
+        } finally {
+            aimed = false;
+        }
     }
 
     private volatile boolean pressFirst;
@@ -368,17 +472,18 @@ public final class SameTick implements AutoCloseable {
             if (inventoryKeyDown) { injecting = true; try { keyOpenClick(mc); } finally { injecting = false; } }
             return;
         }
-        if (behindFeature) {
+        if (behindFeature && !aimed) {
             synchronized (window) {
                 if (!winFeature) return;
             }
         }
-        if (!armed && armedBy != null) {
+        if (!armed && armedBy != null && !aimed) {
             boolean go = armedBy.getAsBoolean();
             armedAtOnce |= go && !armAsked;
             armAsked = true;
             if (!go) return;
             armed = true;
+            armedAt = clientTick;
         }
         if (phaseWalk && every > 1 && every != Integer.MAX_VALUE && done > 0 && done % 4 == 0 && done != walkedAt && !met()) {
             walkedAt = done;
@@ -387,8 +492,8 @@ public final class SameTick implements AutoCloseable {
         int k = tick++;
         java.util.function.BooleanSupplier fw = forceWhen;
         boolean byForce = fw != null && fw.getAsBoolean();   // read every tick: the supplier may count
-        if (!byForce && (every == Integer.MAX_VALUE || k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
-        if (left == 0 || untilMet && met() || (heldOnly && heldSlot() != slotA && heldSlot() != slotB) || behindScreen(mc)) return;
+        if (!byForce && !aimed && (every == Integer.MAX_VALUE || k % every != 0 || freeEvery > 0 && (k / every) % freeEvery == freeEvery - 1 && !(keepWhen != null && keepWhen.getAsBoolean()))) return;
+        if (left == 0 && !aimed || untilMet && met() || (heldOnly && heldSlot() != slotA && heldSlot() != slotB) || behindScreen(mc)) return;
         if (left > 0) left--;
         int before = done;
         injecting = true;
@@ -508,6 +613,7 @@ public final class SameTick implements AutoCloseable {
     /** His action went in for the server tick open now: next tick's when put in at END (client_tick_end is out), this one's at START. */
     private void noteInput() {
         synchronized (window) {
+            if (hisAt.size() < 24) hisAt.add(clientTick);
             inputWindow = windowNo + 1;
         }
     }
@@ -682,6 +788,9 @@ public final class SameTick implements AutoCloseable {
             if (mine) winPlayer = true;
             if (mine && p instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket) hisInteracts++;
             if (feat) {
+                if (featureAt.size() < 32 && (featureAt.isEmpty() || featureAt.get(featureAt.size() - 1) != clientTick)) {
+                    featureAt.add(clientTick);
+                }
                 winFeature = featureSinceEnd = true;
                 winFeaturePackets++;
                 featurePackets++;
@@ -1064,7 +1173,9 @@ public final class SameTick implements AutoCloseable {
         /** His action went in for one of the feature's own server ticks, where vanilla may drop it; GrimAC's flags decide the rest. */
         INPUT,
         /** His action went out in the server tick right after one of the feature's: a scroll behind a use has no earlier tick. */
-        NEXT
+        NEXT,
+        /** The feature rightly gives way: it acted, his went out, never in one tick, and the mod held its own act for his. */
+        GAVE_WAY
     }
 
     private static volatile int lastBoth;
@@ -1083,21 +1194,36 @@ public final class SameTick implements AutoCloseable {
         String r = st.report();
         lastBoth = st.both();
         c.note(what + " " + r + ", want " + want);
-        c.check(st.done() > 0, what + ": his action never went in (nothing tested)");
+        premise(st.done() > 0, what + ": his action never went in (nothing tested; " + r + ")");
         c.check(st.featureWindows() > 0, what + ": the feature sent nothing (nothing tested; " + r + ")");
         if (st.act.lateKey()) {
             String why = st.verdict(what);
+            premise(st.met(), why);
             c.check(why == null, why);
         }
         switch (want) {
-            case SHARE -> c.check(st.both() > 0, what + ": no server tick carried both the feature's packet and his ("
+            case SHARE -> premise(st.both() > 0, what + ": no server tick carried both the feature's packet and his ("
                     + r + ")");
-            case ACTED -> c.check(st.playerWindows() > 0, what + ": his action never reached the wire (" + r + ")");
-            case MET -> c.check(st.met(), what + ": his action never met the feature's in a server tick - nothing tested (" + r + ")");
-            case APART -> c.check(st.playerWindows() > 0 && st.both() == 0, what + ": want both apart (" + r + ")");
-            case INPUT -> c.check(st.inputMet() > 0, what + ": his action never went in for a server tick of the feature's (" + r + ")");
-            case NEXT -> c.check(st.playerRightAfterFeature() > 0, what + ": his action never followed the feature's tick (" + r + ")");
+            case ACTED -> premise(st.playerWindows() > 0, what + ": his action never reached the wire (" + r + ")");
+            case MET -> premise(st.met(), what + ": his action never met the feature's in a server tick - nothing tested (" + r + ")");
+            case APART -> {
+                premise(st.playerWindows() > 0, what + ": his action never reached the wire (" + r + ")");
+                c.check(st.both() == 0, what + ": want both apart (" + r + ")");
+            }
+            case GAVE_WAY -> {
+                premise(st.playerWindows() > 0, what + ": his action never reached the wire (" + r + ")");
+                c.check(st.both() == 0, what + ": the feature did not give way to his action (" + r + ")");
+                premise(st.held() > 0 || st.tookBack() > 0, what + ": the mod never held an act of its own for his (" + r + ")");
+            }
+            case INPUT -> premise(st.inputMet() > 0, what + ": his action never went in for a server tick of the feature's (" + r + ")");
+            case NEXT -> premise(st.playerRightAfterFeature() > 0, what + ": his action never followed the feature's tick (" + r + ")");
             case HELD -> c.check(st.playerWindows() == 0, what + ": his action reached the wire (" + r + ")");
+        }
+    }
+
+    private int tookBack() {
+        synchronized (window) {
+            return tookBackMet;
         }
     }
 

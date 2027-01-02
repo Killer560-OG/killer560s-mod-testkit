@@ -52,6 +52,11 @@ public final class HxEvents {
     private HxEvents() {
     }
 
+    /** A block click the server ignored for its unanswered teleport ({@code use_block_ignored}). */
+    public static void useIgnored(ServerPlayer player) {
+        add(base("use_block_ignored", player));
+    }
+
     static void register() {
         ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
             JsonObject e = base("chat", sender);

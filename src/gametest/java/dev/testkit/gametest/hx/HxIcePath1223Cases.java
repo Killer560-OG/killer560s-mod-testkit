@@ -2,6 +2,7 @@ package dev.testkit.gametest.hx;
 
 import dev.testkit.gametest.HxAttack;
 import dev.testkit.gametest.SameTick;
+import dev.testkit.gametest.SameTickActs;
 import dev.testkit.gametest.mod.Mod;
 import dev.testkit.harness.PacketTrace;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -86,7 +87,7 @@ final class HxIcePath1223Cases {
 
     static void register(Session s) {
         for (String a : new String[]{"idle", "use", "dig", "attack", "swap", "click", "tp", "twice"}) {
-            s.test("1223-hx-icepath-same-" + a, c -> same(c, a));
+            s.test("1223-hx-icepath-same-" + a, "use".equals(a) ? c -> SameTickActs.tries(c, () -> same(c, a)) : c -> same(c, a));
         }
     }
 
