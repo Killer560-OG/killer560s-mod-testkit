@@ -47,6 +47,7 @@ final class HiddenChest1231Cases {
         for (String how : List.of("use", "attack", "swap", "click", "tp", "second")) {
             Pairs1222.both(s, "62-argrim-1231-hiddenchest-same-" + how, c -> row(c, how));
         }
+        Pairs1222.both(s, "62-argrim-0101-batmetchest", HiddenChest1231Cases::batMet);
     }
 
     /** Degrees between a look from {@code feet}'s standing eye and the middle of {@code at}. */
@@ -188,6 +189,107 @@ final class HiddenChest1231Cases {
             GrimAutoRoutesTests.setBlocks(ctx, Map.of(rel, "minecraft:air"));
             GrimAutoRoutesTests.resetRoutes(ctx);
         }
+    }
+
+    /**
+     * New Trap's shaft node: a bat meets the wait for one secret before the chest beside it has shown. The wait is the chest's
+     * (no later wait reaches it), so the route goes on with the chest clicked; a second route, whose next node waits beside the
+     * same chest, loses no tick at the first; and a chest that never shows holds the route only as long as one takes to appear.
+     */
+    private static void batMet(Session c) {
+        ClientGameTestContext ctx = c.ctx();
+        int f = GrimAutoRoutesTests.F;
+        GrimAutoRoutesTests.resetRoutes(ctx);
+        GrimAutoRoutesTests.arena(ctx, false);
+        c.server().command("kill @e[type=item]");
+        int[] rel = {8, f, 8};
+        BlockPos at = ctx.computeOnClient(mc -> GrimAutoRoutesTests.real(
+                ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteCoords$Frame", "current"), rel[0], rel[1], rel[2]));
+        try {
+            spots(c, List.of(at));
+            ctx.runOnClient(mc -> {
+                Object cfg = ModUnderTest.config(CHEAT);
+                ModUnderTest.set(cfg, "setAuraChests", true);
+                ModUnderTest.set(cfg, "setSecretAuraEnabled", true);
+            });
+            GrimAutoRoutesTests.startSampling(ctx);
+            List<String> own = batRoute(c, at, rel, List.of(waiting(6, 6, 6, 14)), true);
+            List<String> later = batRoute(c, at, rel, List.of(waiting(6, 6, 9, 11), waiting(9, 11, 14, 11)), true);
+            List<String> never = batRoute(c, at, rel, List.of(waiting(6, 6, 6, 14)), false);
+            List<GrimAutoRoutesTests.Sample> s = GrimAutoRoutesTests.stopSampling(ctx);
+            int click = first(own, "click sent: kind=chest");
+            c.check(click >= 0 && click < first(own, "Node #2 ETHERWARP acted"), "the route left without the chest: a bat had met its wait");
+            c.check(first(own, "complete") > click, "the route did not go on after the chest");
+            click = first(later, "click sent: kind=chest");
+            c.check(first(later, "Node #2 ETHERWARP acted") >= 0 && first(later, "Node #2 ETHERWARP acted") < click,
+                    "the first node waited for a chest the next node waits for");
+            c.check(click >= 0 && click < first(later, "Node #3 ETHERWARP acted"), "the next node left without the chest");
+            c.check(first(never, "waiting for the chest's click") >= 0, "never waited for the chest that did not show (nothing tested)");
+            c.check(first(never, "Node #2 ETHERWARP acted") >= 0, "the route never went on without the chest");
+            GrimAutoRoutesTests.noteFlags(c, s);
+            c.check(c.scenario().flags().isEmpty(), "GrimAC flagged: " + c.scenario().flags());
+        } finally {
+            spots(c, null);
+            ctx.runOnClient(mc -> ModUnderTest.turnOff(CHEAT, "setSecretAuraEnabled"));
+            GrimAutoRoutesTests.setBlocks(ctx, Map.of(rel, "minecraft:air"));
+            GrimAutoRoutesTests.resetRoutes(ctx);
+        }
+    }
+
+    private static JsonObject waiting(int fx, int fz, int tx, int tz) {
+        JsonObject o = GrimAutoRoutesTests.ew(fx, fz, tx, tz, false);
+        o.addProperty("awaitEnabled", true);
+        o.addProperty("await", "SECRET");
+        o.addProperty("amount", 1);
+        return o;
+    }
+
+    /** The log of the route from (14, 14) over {@code nodes}, whose first wait a bat met; the chest shows to a look when {@code shows}. */
+    private static List<String> batRoute(Session c, BlockPos at, int[] rel, List<JsonObject> nodes, boolean shows) {
+        ClientGameTestContext ctx = c.ctx();
+        GrimAutoRoutesTests.setBlocks(ctx, Map.of(rel, "minecraft:air"));
+        GrimAutoRoutesTests.tpRel(ctx, 10.5, 16.5, 180f, 55f);
+        long load = LogTap.mark();
+        List<JsonObject> all = new java.util.ArrayList<>(List.of(GrimAutoRoutesTests.ew(14, 14, 6, 6, true)));
+        all.addAll(nodes);
+        GrimAutoRoutesTests.writeRoute(ctx, all);
+        c.check(GrimAutoRoutesTests.waitFor(ctx, 100, () -> GrimAutoRoutesTests.logHas(load, "Loaded 1 route")), "the route never loaded");
+        ctx.runOnClient(mc -> {
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "reset", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall(AURA, "reset", new Class<?>[]{String.class}, new Object[]{"testkit bat met chest"});
+            ModUnderTest.staticCall("com.killer560.hub.autoroutes.RouteRunMemory", "gotSecret",
+                    new Class<?>[]{String.class, Vec3.class, String.class},
+                    new Object[]{"bat 990101", Vec3.atCenterOf(at).add(-1, 3, -1), "bat of the testkit"});
+        });
+        ctx.waitTicks(10);
+        long m = LogTap.mark();
+        GrimAutoRoutesTests.tpRel(ctx, 14.5, 14.5, 180f, 55f);
+        boolean shown = !shows;
+        for (int i = 0; i < 160 && !GrimAutoRoutesTests.logHas(m, "complete"); i++) {
+            ctx.waitTick();
+            if (!shown && ctx.computeOnClient(mc -> mc.player.position().distanceTo(Vec3.atCenterOf(at)) < 5 && looked(mc, at))) {
+                shown = true;
+                GrimAutoRoutesTests.setBlocks(ctx, Map.of(rel, "minecraft:chest[facing=north]"));
+            }
+            ctx.runOnClient(mc -> {
+                if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                    mc.player.closeContainer();
+                }
+            });
+        }
+        ctx.waitTicks(10);
+        List<String> log = List.copyOf(LogTap.since(m));
+        log.stream().filter(l -> l.contains("Node #") || l.contains("kind=chest") || l.contains("not shown yet")).limit(40).forEach(c::note);
+        return log;
+    }
+
+    private static int first(List<String> log, String text) {
+        for (int i = 0; i < log.size(); i++) {
+            if (log.get(i).contains(text)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static boolean looks(Packet<?> p, BlockPos at) {
