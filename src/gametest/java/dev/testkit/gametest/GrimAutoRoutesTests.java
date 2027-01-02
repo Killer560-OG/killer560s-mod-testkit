@@ -1097,6 +1097,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             ArPlainHop1230Cases.register(s); // a path's short hops without sneak (62-argrim-1230-plainhop*)
             F2Corrections1231Cases.register(s); // his 12-31 F2 corrections (62-argrim-1231-shorthop, -lateack)
+            SlotLimit0101Cases.register(s); // one slot change a tick, his own teleport at the start (62-argrim-0101-oneslot*, -owntp*, -clickup)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
             TeleportFall0101Cases.register(s); // a small teleport up he falls back from (62-argrim-0101-tpfall*)
@@ -22575,7 +22576,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
     }
 
     /** The mod's own plain (no sneak) teleports logged since {@code mark}: its short hops use one when it lands just as well. */
-    private static int plainWarps(long mark) {
+    static int plainWarps(long mark) {
         return (int) LogTap.since(mark).stream().filter(l -> l.contains("[Path] Warp: plain teleport onto")
                 || l.contains("| plain teleport, no sneak")).count();
     }
@@ -22875,6 +22876,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             McCompat.setScreen(mc, null);
             ModUnderTest.staticCall(EXECUTOR, "stop", new Class<?>[]{String.class}, new Object[]{"test reset"});
+            // The last case may have ended on a start tile: its route counts as just finished until he steps off it, and
+            // the next case's node under him would stay latched. Keys it left held are let go too.
+            ModUnderTest.staticCall(EXECUTOR, "clearJustFinished", new Class<?>[]{}, new Object[]{});
+            ModUnderTest.staticCall(EXECUTOR, "clearStoppedByUser", new Class<?>[]{}, new Object[]{});
+            net.minecraft.client.KeyMapping.releaseAll();
             mc.player.getInventory().setSelectedSlot(3);
             ModUnderTest.auraTurns();
         });
