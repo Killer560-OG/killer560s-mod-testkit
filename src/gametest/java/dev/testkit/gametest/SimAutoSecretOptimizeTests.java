@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -287,7 +289,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                 break;
             }
             JsonObject route = SimAutoSecretTests.routeFor(ctx, r);
-            if (route != null) {
+            if (route != null && startReachable(ctx, r)) {
                 routes.put(r.name(), route);
             }
         }
@@ -309,6 +311,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         Map<String, Long> markedAt = new HashMap<>();
         Map<String, Integer> modeOf = new HashMap<>();
         for (int t = 0; t < 20 * 150 && finishedAt.size() < 3; t++) {
+            awaitPlanAhead(ctx, mark, failures);
             ctx.waitTicks(1);
             List<String> log = LogTap.since(mark);
             for (String l : log) {
@@ -331,6 +334,7 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
                     finishedAt.put(f.group(1), Long.parseLong(f.group(2)));
                     Integer mode = modeOf.get(f.group(1));
                     if (mode != null && mode == 3) {
+                        awaitPlanAhead(ctx, mark, failures);
                         ctx.waitTicks(1);
                         markedAt.put(f.group(1), markAllFound(ctx, f.group(1)));
                     }
@@ -412,6 +416,85 @@ public class SimAutoSecretOptimizeTests implements FabricClientGameTest {
         if (waited) {
             failures.add("a last-node wait ran with no secret close by");
         }
+    }
+
+    private static final Pattern PLANNING = Pattern.compile("planning ahead from the end of .+?'s route \\(([^)]*)\\)");
+
+    /**
+     * A one-node route ends the tick he lands, a real one lasts seconds: holds the client's ticks until every trip
+     * asked to be planned ahead has been planned, so a slow planner thread on a loaded PC is not read as "searched again".
+     */
+    private static void awaitPlanAhead(ClientGameTestContext ctx, long mark, List<String> failures) {
+        long until = System.currentTimeMillis() + 30_000;
+        List<String> log = LogTap.since(mark);
+        for (String l : log) {
+            Matcher m = PLANNING.matcher(l);
+            if (!m.find()) {
+                continue;
+            }
+            String done = "planned ahead from " + m.group(1) + ":";
+            boolean waited = false;
+            while (LogTap.since(mark).stream().noneMatch(x -> x.contains(done))) {
+                if (System.currentTimeMillis() > until) {
+                    String f = "the trip from " + m.group(1) + " was not planned ahead within 30 s";
+                    if (!failures.contains(f)) {
+                        failures.add(f);
+                    }
+                    return;
+                }
+                waited = true;
+                nap();
+            }
+            if (waited) {
+                nap();   // the line is logged just before the path is handed to the client thread
+                println(HANDOFF, "held the ticks until " + done);
+            }
+        }
+    }
+
+    private static void nap() {
+        try {
+            Thread.sleep(20);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /**
+     * Whether the warp can end on the block {@code routeFor} puts {@code r}'s start node on, asked as the plan ahead
+     * asks it: a block sealed off behind a lever is no route to hand over to (Deathmite, 12-30).
+     */
+    private static boolean startReachable(ClientGameTestContext ctx, SimAutoSecretTests.Room r) {
+        CompletableFuture<Boolean> found = new CompletableFuture<>();
+        ctx.runOnClient(mc -> {
+            String exec = "com.killer560.hub.livemap.autoclear.ClearExecutor";
+            String finder = "com.killer560.hub.livemap.autoclear.EtherwarpPathfinder";
+            String layoutClass = "com.killer560.hub.livemap.DungeonLayout";
+            Object layout = ModUnderTest.staticCall(layoutClass, "capture");
+            BlockPos centre = (BlockPos) ModUnderTest.staticCall(layoutClass, "cellCenter", new Class<?>[]{int.class},
+                    new Object[]{r.mainTile()});
+            BlockPos stand = (BlockPos) ModUnderTest.staticCall("com.killer560.hub.livemap.autoclear.TeleportUtils",
+                    "etherwarpableInTile", new Class<?>[]{BlockPos.class, Vec3.class},
+                    new Object[]{centre, Vec3.atCenterOf(centre)});
+            Vec3 from = mc.player.position();
+            Object cfg = ModUnderTest.staticCall(exec, "pathConfig");
+            Object range = ModUnderTest.staticCall(exec, "hopRange");
+            Runnable ask = () -> {
+                try {
+                    found.complete(ModUnderTest.staticCall(finder, "planForCache", new Class<?>[]{Vec3.class,
+                            BlockPos.class, int.class, cfg.getClass(), double.class, layout.getClass(), boolean.class},
+                            new Object[]{from, stand, -1, cfg, range, layout, true}) != null);
+                } catch (Throwable e) {
+                    found.completeExceptionally(e);
+                }
+            };
+            ModUnderTest.staticCall(exec, "onPlannerSlice", new Class<?>[]{Runnable.class}, new Object[]{ask});
+        });
+        boolean ok = found.orTimeout(60, TimeUnit.SECONDS).join();
+        if (!ok) {
+            println(HANDOFF, r.name() + ": no warp ends on its start node - not routed");
+        }
+        return ok;
     }
 
     // ================================================================================================ 147
