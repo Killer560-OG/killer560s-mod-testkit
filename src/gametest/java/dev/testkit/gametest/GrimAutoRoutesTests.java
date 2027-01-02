@@ -470,6 +470,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             }
             s.test("62-argrim-breaker", GrimAutoRoutesTests::caseBreaker);
             s.test("62-argrim-1013-breakerfall", GrimAutoRoutesTests::caseBreakerFall); // ar breaker linger (2026-10-13)
+            DigFloor1231Cases.register(s); // a warp stacked on a breaker that digs his floor (62-argrim-1231-digfloor*)
             s.test("62-argrim-1216-same-linger-use", GrimAutoRoutesTests::caseLingerSameUse); // audit-ap3b-1216 #1
             // newtrap-fall-1127: a breaker node digs the block under him and a column 9 blocks lower, with a real round trip.
             s.test("62-argrim-1127-breakerfall-lag", c -> caseBreakerFallLag(c, 150, 0));
