@@ -102,7 +102,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
     // he has been through one (the map-arrival interlock), so the cases that arm non-start nodes run before it.
     private static final String[] CASES = {"96-ar-add", "96-ar-play", "96-ar-interact", "96-ar-await",
             "96-ar-awaitskip", "96-ar-leverwp", "96-ar-complete", "96-ar-mimic",
-            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-1229-chainlag", "96-ar-1225-heldpace", "96-ar-stackorder", "96-ar-crypthold",
+            "96-ar-crypt", "96-ar-breaker", "96-ar-breakerwait", "96-ar-vanillabreak", "96-ar-pingpong", "96-ar-chain", "96-ar-1229-chainlag", "96-ar-1231-nightmare-well", "96-ar-1225-heldpace", "96-ar-stackorder", "96-ar-crypthold",
             "96-ar-1128-cryptnokill", "96-ar-1202-cryptlever", "96-ar-1223-crypthold", "96-ar-1223-bathold", "96-ar-1223-cryptsecond",
             "96-ar-1225-princecast", "96-ar-1225-princeline",
             "96-ar-1223-lowblock", "96-ar-1223-usetoggle",
@@ -239,7 +239,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
             // acslow2-1115: an await Auto Secret drives with nothing in reach lets go after 40 ticks (his log: 243)
             "1115-acslow2-await",
             // ap-item-await-1130: an await by an item secret out of pickup reach goes at once, by one that never appears after 15 ticks
-            "96-ar-1231-item-coming", "96-ar-1231-item-gone", "96-ar-1231-item-stays", "96-ar-1231-item-full",
+            "96-ar-1231-item-coming", "96-ar-1231-item-gone", "96-ar-1231-item-stays", "96-ar-1231-item-full", "96-ar-1231-item-fullfloat",
             "1130-ar-item-below", "96-ar-1202-awaitfar", "1130-ar-item-absent", "1228-ar-item-full",
             // awaitletgo-1203: an await with nothing countable in reach lets go in the same tick; an item by him still waits
             "1203-ar-awaitletgo", "1205-ar-pit-chest-await", "1225-ar-essence-await", "0101-ar-essence-skin", "0101-ar-await-batsoon", "1225-ar-standeye-await",
@@ -400,10 +400,12 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         case "96-ar-pingpong" -> casePingPong(ctx);
                         case "96-ar-chain" -> caseChain(ctx);
                         case "96-ar-1229-chainlag" -> SimArChainLag1229.run(ctx);
+                        case "96-ar-1231-nightmare-well" -> SimNightmare1231Well.run(ctx);
                         case "96-ar-1231-item-coming" -> SimArItemLetGo1231.coming(ctx);
                         case "96-ar-1231-item-gone" -> SimArItemLetGo1231.gone(ctx);
                         case "96-ar-1231-item-stays" -> SimArItemLetGo1231.stays(ctx);
                         case "96-ar-1231-item-full" -> SimArItemLetGo1231.full(ctx);
+                        case "96-ar-1231-item-fullfloat" -> SimArItemFull1231.floats(ctx);
                         case "96-ar-1225-heldpace" -> caseHeldPace(ctx);
                         case "96-ar-stackorder" -> caseStackOrder(ctx);
                         case "96-ar-1115-stack-return" -> caseStackReturn(ctx);

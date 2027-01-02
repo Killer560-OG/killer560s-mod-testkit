@@ -46,6 +46,8 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
     private static final String AUTO_CONFIG = "com.killer560.hub.autoclear.AutoClearConfig";
     private static final Pattern USE = Pattern.compile("\\[Bat\\] #(\\d+) use tick (\\d+) ");
     private static final int MIN_GAP = 4;
+    private static final Pattern SKIPPED = Pattern.compile("\\[AutoClear\\] skipped .* at (-?\\d+), (-?\\d+), (-?\\d+): the block that"
+            + " reaches it, .* has no way back out");
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -53,9 +55,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
     }
 
     /**
-     * {@code lagMs} more round trip: only the good phase, under the case name {@code name}. The bat damage counts as already
-     * proven (on a slow line nothing is trusted without it), and the room need not be finished: a mob can stand where no
-     * block with a way back reaches it, at any ping.
+     * {@code lagMs} more round trip: only the good phase, under the case name {@code name}.
      */
     static void run(ClientGameTestContext ctx, String name, int lagMs) {
         NAME = name;
@@ -212,8 +212,9 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                     new Object[]{room.name()}));
             List<SimAutoClearTests.Placed> placed = SimAutoClear1020Tests.spawnAt(ctx, room.name(), spots);
             ctx.waitTicks(30);
+            // Nothing is trusted until two one-bat kills, and a first room can die to two splashing casts.
+            ctx.runOnClient(mc -> proveBatDamage());
             if (LAG_MS > 0) {
-                ctx.runOnClient(mc -> proveBatDamage());
                 SimSlowLine1230Tests.line(ctx, LAG_MS);
             }
             int unseenBefore = unseen(ctx);
@@ -255,7 +256,7 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
                 failures.add("the jar has no seen-bat check (batsUnseen missing): " + line);
                 return line;
             }
-            if (dead < 3 || LAG_MS == 0 && done.get() == null) {
+            if (dead < 3 || done.get() == null && !onlyUnreachableLeft(placed, alive, LogTap.since(mark))) {
                 failures.add("the clear did not kill the zombies: " + line);
             }
             if (close > 0) {
@@ -273,6 +274,32 @@ public class SimAcSceptreSeenBat1127Tests implements FabricClientGameTest {
         }
         failures.add("setup: fewer than 2 mob rooms with 4 open floor spots 8 blocks apart (" + phase + ")");
         return "no room";
+    }
+
+    /**
+     * Whether every zombie still alive stands where Auto Clear said it will not go: the only block reaching it has no way
+     * back out. The spots are picked without regard to that, on any floor.
+     */
+    private static boolean onlyUnreachableLeft(List<SimAutoClearTests.Placed> placed,
+                                               Map<UUID, String> alive, List<String> log) {
+        List<Vec3> skipped = new ArrayList<>();
+        for (String l : log) {
+            Matcher m = SKIPPED.matcher(l);
+            if (m.find()) {
+                skipped.add(new Vec3(Integer.parseInt(m.group(1)) + 0.5, Integer.parseInt(m.group(2)),
+                        Integer.parseInt(m.group(3)) + 0.5));
+            }
+        }
+        for (SimAutoClearTests.Placed p : placed) {
+            if ("dead".equals(alive.get(p.id()))) {
+                continue;
+            }
+            Vec3 at = Vec3.atBottomCenterOf(p.at());
+            if (skipped.stream().noneMatch(k -> k.distanceTo(at) < 2.0)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Two one-bat kills of a sturdy mob, as a run that has been clearing would hold. */
