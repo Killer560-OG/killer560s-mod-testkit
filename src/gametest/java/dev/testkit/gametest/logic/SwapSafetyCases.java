@@ -32,7 +32,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The installer must never leave mods/ without the mod, and a bug report carries its logs.
@@ -158,25 +163,53 @@ final class SwapSafetyCases {
         }
     }
 
+    private record Kill(String step, List<String> jars, boolean oneWhole) {
+    }
+
+    /** Null and {@code over} set: the installer ended before its n-th step. */
+    private static Kill kill(Path root, Path classes, int n, boolean renamed, AtomicBoolean over) throws Exception {
+        Swap swap = Swap.in(root.resolve((renamed ? "r" : "s") + n), renamed);
+        String step = killAfter(swap, classes, n);
+        if (step == null) {
+            over.set(true);
+            return null;
+        }
+        return new Kill(step, swap.jars(), swap.oneWholeJar());
+    }
+
     private static void killed(LogicCase c) throws Exception {
         Path root = AutoUpdateCases.tempDir("killed");
         try {
             Path classes = helperClasses(root);
+            List<Callable<Kill>> runs = new ArrayList<>();
+            AtomicBoolean[] ended = {new AtomicBoolean(), new AtomicBoolean()};
+            for (int n = 1; n <= 20; n++) {
+                for (int kind = 0; kind < 2; kind++) {
+                    int step = n;
+                    boolean renamed = kind == 1;
+                    AtomicBoolean over = ended[kind];
+                    runs.add(() -> over.get() ? null : kill(root, classes, step, renamed, over));
+                }
+            }
+            // each kill has its own folder and installer, which mostly waits: side by side they take a fifth of the time
+            List<Future<Kill>> results;
+            try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+                results = pool.invokeAll(runs);
+            }
             for (boolean renamed : new boolean[]{false, true}) {
                 int kills = 0;
                 boolean sawNew = false;
                 List<String> bad = new ArrayList<>();
                 for (int n = 1; n <= 20; n++) {
-                    Swap swap = Swap.in(root.resolve((renamed ? "r" : "s") + n), renamed);
-                    String step = killAfter(swap, classes, n);
-                    if (step == null) {
+                    Kill kill = results.get((n - 1) * 2 + (renamed ? 1 : 0)).get();
+                    if (kill == null) {
                         break;
                     }
                     kills++;
-                    c.note((renamed ? "new name" : "same name") + ", killed after step " + n + " (" + step + "): " + swap.jars());
-                    sawNew |= swap.jars().stream().anyMatch(j -> j.endsWith("NEW"));
-                    if (!swap.oneWholeJar()) {
-                        bad.add("step " + n + " (" + step + "): " + swap.jars());
+                    c.note((renamed ? "new name" : "same name") + ", killed after step " + n + " (" + kill.step + "): " + kill.jars);
+                    sawNew |= kill.jars.stream().anyMatch(j -> j.endsWith("NEW"));
+                    if (!kill.oneWhole) {
+                        bad.add("step " + n + " (" + kill.step + "): " + kill.jars);
                     }
                 }
                 String what = renamed ? "new name" : "same name";
