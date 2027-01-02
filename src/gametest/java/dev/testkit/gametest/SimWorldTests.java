@@ -42,9 +42,9 @@ import java.util.function.Function;
  *       from 1.0 to 4.0 blocks; the farthest one taken and the nearest one left are printed, and must bracket vanilla's
  *       reach x3 (box inflated 3.0 instead of 1.0: taken up to ~3.4, vanilla's ~1.4). The taken ones must be in his
  *       inventory.</li>
- *   <li><b>642-sim-boom-crypts</b>: ONE Superboom aimed at plain stone between two slab crypts opens both, and a cracked
- *       brick sealing a crypt chamber 3 blocks away; a third slab crypt 6 blocks away and a decorative cracked brick with
- *       no chamber stay; three crypt undead appear.</li>
+ *   <li><b>642-sim-boom-crypts</b>: ONE Superboom aimed at plain stone between two slab crypts opens both, and a
+ *       cracked wall 3 blocks away; a third slab crypt 6 blocks away and a lone cracked brick in reach stay; two crypt
+ *       undead appear.</li>
  *   <li><b>643-sim-bat</b>: a secret bat does not exist while he is far from it, appears (Skyblock health 100) when he
  *       comes near, Auto Routes' await counts that appearance, and killing it counts one secret for the run, the bats
  *       and its room.</li>
@@ -116,7 +116,7 @@ public class SimWorldTests implements FabricClientGameTest {
     private static final String AWAIT = "com.killer560.hub.autoroutes.AwaitEvents";
     private static final String AR_CONFIG = "com.killer560.hub.autoroutes.AutoRoutesConfig";
 
-    private static UUID playerId;
+    static UUID playerId;
     private static String builtRoom;
     private static final List<String> RESULTS = new ArrayList<>();
 
@@ -338,6 +338,7 @@ public class SimWorldTests implements FabricClientGameTest {
         List<BlockPos> lidB = lid(t.getX() + 2, fy, t.getZ());
         List<BlockPos> lidC = lid(t.getX() + 6, fy, t.getZ());
         BlockPos wall = new BlockPos(t.getX(), fy, t.getZ() + 3);
+        List<BlockPos> wallAll = BlockPos.betweenClosedStream(wall.below(), wall.offset(1, 0, 1)).map(BlockPos::immutable).toList();
         BlockPos deco = new BlockPos(t.getX(), fy, t.getZ() - 2);
         onServer(ctx, (level, sp) -> {
             BlockState slab = Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
@@ -347,8 +348,10 @@ public class SimWorldTests implements FabricClientGameTest {
                     level.setBlockAndUpdate(p.below(), Blocks.AIR.defaultBlockState());   // the chamber
                 }
             }
-            level.setBlockAndUpdate(wall, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
-            level.setBlockAndUpdate(wall.below(), Blocks.AIR.defaultBlockState());          // a one-block chamber
+            for (BlockPos p : wallAll) {
+                level.setBlockAndUpdate(p, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+            }
+            level.setBlockAndUpdate(wall.below(2), Blocks.AIR.defaultBlockState());         // a one-block chamber
             level.setBlockAndUpdate(deco, Blocks.CRACKED_STONE_BRICKS.defaultBlockState()); // stone under it
             return null;
         });
@@ -361,9 +364,8 @@ public class SimWorldTests implements FabricClientGameTest {
         int a = countIs(ctx, lidA, Blocks.SMOOTH_STONE_SLAB);
         int b = countIs(ctx, lidB, Blocks.SMOOTH_STONE_SLAB);
         int c = countIs(ctx, lidC, Blocks.SMOOTH_STONE_SLAB);
-        boolean wallGone = onServer(ctx, (level, sp) -> level.getBlockState(wall).isAir());
-        // In reach, so it goes too since sim-superboom-radius (killer560 2026-10-14: cracked stone within 3 blocks
-        // breaks), but with stone under it there is no chamber and no undead.
+        boolean wallGone = countNotAir(ctx, wallAll) == 0;
+        // In reach too, but no wall: Hypixel leaves a lone cracked brick standing.
         boolean decoGone = onServer(ctx, (level, sp) -> level.getBlockState(deco).isAir());
         int zombiesAfter = zombies(ctx, t, 10);
         say(String.format(Locale.US, "642 one superboom at %s: slabs left A %d/6, B %d/6 (both 3 away), C %d/6 (6 away); "
@@ -376,9 +378,9 @@ public class SimWorldTests implements FabricClientGameTest {
         }
         check(a == 0 && b == 0, "one superboom did not open BOTH crypts in reach (A " + a + ", B " + b + " slabs left)");
         check(c == 6, "the crypt 6 blocks away lost " + (6 - c) + " slab(s) - the reach is not bounded");
-        check(wallGone, "the cracked brick sealing a crypt chamber 3 blocks away was not broken");
-        check(decoGone, "a decorative cracked brick (no chamber) in reach was not broken");
-        check(zombiesAfter - zombiesBefore == 3, "expected 3 crypt undead (A, B, the wall), got "
+        check(wallGone, "the cracked wall 3 blocks away was not broken whole");
+        check(!decoGone, "a lone cracked brick in reach was broken");
+        check(zombiesAfter - zombiesBefore == 2, "expected 2 crypt undead (A, B; a cracked wall has none), got "
                 + (zombiesAfter - zombiesBefore));
     }
 
@@ -815,7 +817,7 @@ public class SimWorldTests implements FabricClientGameTest {
         throw new AssertionError(toward.toShortString() + " is not beside " + hit.toShortString());
     }
 
-    private static String boom(ClientGameTestContext ctx, BlockPos hit, Direction face) {
+    static String boom(ClientGameTestContext ctx, BlockPos hit, Direction face) {
         long m = LogTap.mark();
         onServer(ctx, (level, sp) -> ModUnderTest.staticCall(SIM_ITEMS, "superboom",
                 new Class<?>[]{ServerPlayer.class, BlockPos.class, Direction.class}, new Object[]{sp, hit, face}));
@@ -896,13 +898,15 @@ public class SimWorldTests implements FabricClientGameTest {
         BlockPos hit = capW(ctx, room, 13, 70, 23);
         Direction face = faceToward(hit, capW(ctx, room, 12, 70, 23));
         Vec3 at = boomAt(hit, face);
-        // A cracked brick chain in the floor beside it: x 11 (in reach) to x 7 (5 blocks out). Its floor neighbors stay.
+        // A cracked wall, two by two, in the floor beside it: x 11 (in reach) to x 7 (5 blocks out). Its floor neighbors stay.
         List<BlockPos> chain = new ArrayList<>();
         List<BlockPos> chainSides = new ArrayList<>();
         for (int x = 7; x <= 11; x++) {
-            chain.add(capW(ctx, room, x, 68, 23));
+            for (int i = 0; i < 4; i++) {
+                chain.add(capW(ctx, room, x, 68 - (i & 1), 23 + (i >> 1)));
+            }
             chainSides.add(capW(ctx, room, x, 68, 22));
-            chainSides.add(capW(ctx, room, x, 68, 24));
+            chainSides.add(capW(ctx, room, x, 68, 25));
         }
         onServer(ctx, (level, sp) -> {
             for (BlockPos p : chain) {
@@ -911,14 +915,15 @@ public class SimWorldTests implements FabricClientGameTest {
             return null;
         });
         keep.addAll(chainSides);
-        // Every cracked stone brick within 3 blocks of the blast, as the world has it now.
+        // The room's own cracked stone bricks round the blast, decoration that stays.
         List<BlockPos> crackedInReach = onServer(ctx, (level, sp) -> {
             List<BlockPos> out = new ArrayList<>();
             for (int dx = -4; dx <= 4; dx++) {
                 for (int dy = -4; dy <= 4; dy++) {
                     for (int dz = -4; dz <= 4; dz++) {
                         BlockPos p = hit.offset(dx, dy, dz);
-                        if (boxDist(at, p) <= 3.0 && level.getBlockState(p).is(Blocks.CRACKED_STONE_BRICKS)) {
+                        if (boxDist(at, p) <= 3.0 && !chain.contains(p) && !tomb.contains(p)
+                                && level.getBlockState(p).is(Blocks.CRACKED_STONE_BRICKS)) {
                             out.add(p);
                         }
                     }
@@ -953,7 +958,7 @@ public class SimWorldTests implements FabricClientGameTest {
         check(tomb.size() >= 60, "the tomb region holds only " + tomb.size() + " blocks - not Big Red Flag's tomb");
         check(tombLeft == 0, tombLeft + " block(s) of the prince's tomb survived: " + leftNames);
         check(chainLeft == 0, chainLeft + " block(s) of the cracked chain survived (one end in reach)");
-        check(crackedLeft == 0, crackedLeft + " cracked stone brick(s) within 3 blocks survived");
+        check(crackedLeft == crackedInReach.size(), (crackedInReach.size() - crackedLeft) + " decorative cracked brick(s) were broken");
         check(moved[0] == 0, moved[0] + " room wall/floor block(s) changed:" + which);
         check(line.contains("prince=true"), "the tomb did not open as the prince: " + line);
         check(undeadAfter > undeadBefore, "no undead appeared in the opened prince");
@@ -1030,8 +1035,8 @@ public class SimWorldTests implements FabricClientGameTest {
 
     /**
      * killer560 (2026-10-14): "if it is a chain of blocks but any one is within the 3 blocks then it should break them
-     * all." In a clear arena: a chain of 8 cracked stone bricks in the floor from 3 to 10 blocks out (only the first in
-     * reach), with a two-high stone brick wall along it; a lone cracked brick 6 blocks the other way. The whole chain
+     * all." In a clear arena: a cracked wall two by two in the floor from 3 to 10 blocks out (only its near end in
+     * reach), with a two-high stone brick wall along it; a lone cracked brick 6 blocks the other way and one in reach. The whole wall
      * goes; every stone brick of the wall stays, including those in reach; the lone brick and the stone hit stay.
      */
     private void caseBoomChain(ClientGameTestContext ctx) {
@@ -1042,11 +1047,14 @@ public class SimWorldTests implements FabricClientGameTest {
         List<BlockPos> chain = new ArrayList<>();
         List<BlockPos> wall = new ArrayList<>();
         for (int dx = 3; dx <= 10; dx++) {
-            chain.add(t.offset(dx, 0, 0));
+            for (int i = 0; i < 4; i++) {
+                chain.add(t.offset(dx, -(i & 1), -(i >> 1)));
+            }
             wall.add(t.offset(dx, 0, 1));
             wall.add(t.offset(dx, 1, 1));
         }
         BlockPos lone = t.offset(-6, 0, 0);
+        BlockPos near = t.offset(0, 0, -2);
         onServer(ctx, (level, sp) -> {
             for (BlockPos p : chain) {
                 level.setBlockAndUpdate(p, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
@@ -1055,6 +1063,7 @@ public class SimWorldTests implements FabricClientGameTest {
                 level.setBlockAndUpdate(p, Blocks.STONE_BRICKS.defaultBlockState());
             }
             level.setBlockAndUpdate(lone, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+            level.setBlockAndUpdate(near, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
             return null;
         });
         ctx.waitTicks(5);
@@ -1083,6 +1092,7 @@ public class SimWorldTests implements FabricClientGameTest {
                 (wall.size() - wallLeft) + " stone brick(s) of the wall beside it were broken");
         check(loneStays, "a cracked brick 6 blocks away, not joined to anything in reach, was broken");
         check(hitStays, "the plain stone the charge hit was broken");
+        check(countIs(ctx, List.of(near), Blocks.CRACKED_STONE_BRICKS) == 1, "a lone cracked brick in reach was broken");
     }
 
     // ============================================================================================ 652
@@ -1880,7 +1890,7 @@ public class SimWorldTests implements FabricClientGameTest {
     // ============================================================================================ helpers
 
     /** Builds one room on its own (from the title screen or in the open sim) and waits until he stands in it. */
-    private static void build(ClientGameTestContext ctx, String room) {
+    static void build(ClientGameTestContext ctx, String room) {
         long before = Scenario.simBuildCount(ctx);
         ctx.runOnClient(mc -> mc.execute(() -> ModUnderTest.staticCall(BUILDER, "buildSingleRoom",
                 new Class<?>[]{Minecraft.class, String.class}, new Object[]{mc, room})));
@@ -1908,7 +1918,7 @@ public class SimWorldTests implements FabricClientGameTest {
      * A clear 21 x 21 stone-floored box round where he stands (floor and 3 below stone, 6 above air), and him on its
      * center facing +z. Returns his feet block.
      */
-    private static BlockPos arena(ClientGameTestContext ctx) {
+    static BlockPos arena(ClientGameTestContext ctx) {
         // At the room's middle column (capture 16, 16) and his own height, so everything in the box is in the room.
         BlockPos mid = capW(ctx, builtRoom, 16, 0, 16);
         BlockPos feet = onServer(ctx, (level, sp) -> {
@@ -2029,7 +2039,7 @@ public class SimWorldTests implements FabricClientGameTest {
 
     /** Runs on the integrated server thread (never a join from here - see the testkit's deadlock note) and returns. */
     @SuppressWarnings("unchecked")
-    private static <T> T onServer(ClientGameTestContext ctx, java.util.function.BiFunction<ServerLevel, ServerPlayer, T> f) {
+    static <T> T onServer(ClientGameTestContext ctx, java.util.function.BiFunction<ServerLevel, ServerPlayer, T> f) {
         AtomicReference<Object[]> box = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -2049,7 +2059,7 @@ public class SimWorldTests implements FabricClientGameTest {
         return (T) box.get()[0];
     }
 
-    private static void teardown(ClientGameTestContext ctx) {
+    static void teardown(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(AWAIT, "end", new Class<?>[]{}, new Object[]{});
