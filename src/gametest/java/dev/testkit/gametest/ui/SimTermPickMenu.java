@@ -32,7 +32,7 @@ public final class SimTermPickMenu {
                 }
             }
             throw new AssertionError("no Sim Settings tab in the mod menu");
-        } catch (Exception e) {
+        } catch (Throwable e) {
             throw new AssertionError("could not open Sim Settings: " + UiCase.describe(e), e);
         }
     }
