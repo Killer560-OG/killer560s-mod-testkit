@@ -111,12 +111,15 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
         List<String> log = LogTap.since(mark);
         boolean taken = log.stream().anyMatch(l -> l.contains("counts as " + p.b() + "'s mob (wandered out)"));
         boolean held = log.stream().anyMatch(l -> l.contains(p.b() + ": not left at a death yet") && l.contains("still alive"));
+        // Another reason (a tile he was never near) can hold the room before the stray is asked about: then its trip to the stray says it is known.
+        boolean trip = log.stream().anyMatch(l -> l.contains("roam to a known mob") && l.contains(" in " + p.b() + ": ")
+                && l.contains("in view without its star tag"));
         // In a key room the leave check returns before it writes its hold line.
         boolean keyRoom = log.stream().anyMatch(l -> l.contains("[AutoClear] key room: " + p.b() + " "));
-        String line = String.format(Locale.US, "%s with its stray in %s: seen %s (%s), tag gone at %d, own died at %d, taken %s, held %s (key room %s),"
+        String line = String.format(Locale.US, "%s with its stray in %s: seen %s (%s), tag gone at %d, own died at %d, taken %s, held %s (key room %s, trip to it %s),"
                         + " came within %.1f, done early %s, stray dead %s, end onDone=%s onGiveUp=%s, %d use(s)", p.b(), p.a(), seen[0],
                 wait[0] == null ? "all ready" : wait[0], at[1],
-                at[2], taken, held, keyRoom, near[0], early[0], strayDead, done.get(), gaveUp.get(), r.uses);
+                at[2], taken, held, keyRoom, trip, near[0], early[0], strayDead, done.get(), gaveUp.get(), r.uses);
         System.out.println("[" + NAME + "] " + line);
         if (!seen[0] || at[2] < 0 || r.uses == 0) {
             failures.add("setup: the case did not act: " + line);
@@ -125,7 +128,7 @@ public class SimAcStrayUntagged1228Tests implements FabricClientGameTest {
         if (!taken) {
             failures.add("the stray was never counted as " + p.b() + "'s: " + line);
         }
-        if (early[0] || !held && !keyRoom) {
+        if (early[0] || !held && !keyRoom && !trip) {
             failures.add(p.b() + " was left with its stray alive: " + line);
         }
         if (near[0] > NEAR) {
