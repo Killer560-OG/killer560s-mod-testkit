@@ -21630,7 +21630,11 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             long m = LogTap.mark();
             startSampling(ctx);
-            writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+            // Held by a delay: the warp would otherwise be sent and landed before the tp gets to him.
+            JsonObject held = ew(24, 10, 24, 22, true);
+            held.addProperty("await", "DELAY");
+            held.addProperty("amount", 600);
+            writeRoute(ctx, List.of(held));
             tpRel(ctx, 6.5, 20.5, 0f, 0f);
             int seen = c.scenario().flags().size();
             for (int i = 0; i < 50; i++) {
