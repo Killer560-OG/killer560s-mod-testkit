@@ -207,9 +207,10 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
         }
     }
 
-    /** Warps ordered once he had waited by the item's spot. */
-    private static long downWarps(List<String> log) {
-        return log.stream().dropWhile(l -> !l.contains("WAIT for item")).filter(l -> l.contains("WARP for item")).count();
+    /** Warps ordered onto the floor the item lies on; the item can show before he has to wait, so no WAIT line is needed. */
+    private static long downWarps(List<String> log, BlockPos lies) {
+        java.util.regex.Pattern down = java.util.regex.Pattern.compile("WARP for item .* it lies at -?\\d+, " + (lies.getY() + 1) + ", ");
+        return log.stream().filter(l -> down.matcher(l).find()).count();
     }
 
     @SuppressWarnings("unchecked")
@@ -351,8 +352,8 @@ public class SimArchwayMissed1230Tests implements net.fabricmc.fabric.api.client
             failures.add("the item was not picked up (Archway secrets " + found + ")");
         } else if (c.under() && landed[0] == null) {
             failures.add("collected, but no warp put him on the item's own floor (y " + (lies.getY() + 1.05) + ")");
-        } else if (c.under() && downWarps(LogTap.since(mark)) != 1) {
-            failures.add(downWarps(LogTap.since(mark)) + " warps to the lower floor, not 1");
+        } else if (c.under() && downWarps(LogTap.since(mark), lies) != 1) {
+            failures.add(downWarps(LogTap.since(mark), lies) + " warps to the lower floor, not 1");
         } else if (found < 3) {
             failures.add("Archway counts " + found + " secret(s), not 3");
         }
