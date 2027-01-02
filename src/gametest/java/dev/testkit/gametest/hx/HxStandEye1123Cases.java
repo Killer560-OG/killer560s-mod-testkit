@@ -31,6 +31,8 @@ import java.util.Locale;
  *       standing-eye block past its aim; 15:31:09 warp 2 never landed and the next hop went from the wrong spot. Queued two
  *       ticks after the sneak, the near hop must land on the planned block (re-aimed for both eyes) and the far one must go
  *       on its first tick (no wait).</li>
+ *   <li>1231-hx-standeye-stalled[-same-&lt;act&gt;]: a longer stall, three ticks, in which the server has not shown him his own
+ *       crouch either (corrections3-1231): the near hop is still re-aimed, the far one still goes at once.</li>
  * </ul>
  */
 final class HxStandEye1123Cases {
@@ -58,6 +60,10 @@ final class HxStandEye1123Cases {
         s.test("1125-hx-standeye-twotick-same-dig", c -> run(c, "dig", 2));
         s.test("1125-hx-standeye-twotick-same-swap", c -> run(c, "swap", 2));
         s.test("1125-hx-standeye-twotick-same-tp", c -> run(c, "tp", 2));
+        s.test("1231-hx-standeye-stalled", c -> run(c, null, 3));
+        for (String act : new String[]{"idle", "use", "dig", "swap", "tp"}) {
+            s.test("1231-hx-standeye-stalled-same-" + act, c -> run(c, act, 3));
+        }
         s.test("1204-hx-standeye-twotick-far", HxStandEye1123Cases::twoTickFar);
     }
 
@@ -204,7 +210,7 @@ final class HxStandEye1123Cases {
                                 + "%.0f warp(s), %.0f re-aim(s)", act == null ? "aim" : act, i, far[0], far[1], far[2], far[3],
                         far[4], far[5], near[0], near[1], near[2], near[3], near[4], near[5]));
                 c.check(far[0] > 0 && near[0] > 0, "a hop never went out (far " + far[0] + ", near " + near[0] + ")");
-                if (after == 2 && act == null) {
+                if (after >= 2 && act == null) {
                     // two ticks after the sneak, cast standing by the stalled server: the near hop is re-aimed for both
                     // eyes and lands on the plan; the far one (no look holds for both) goes at once as planned, never
                     // waiting (Auto Clear speed: a wait there cost 1124-sim-ac-presneak 28 room ticks)

@@ -490,7 +490,11 @@ public class Freecam1208Tests implements FabricClientGameTest {
                 }
                 scenario.log("far world: before Freecam " + base[0] + " drawn sections with geometry, platform section drawn " + (base[1] == 1));
                 check(base[1] == 1, "the platform section was never drawn with Freecam off, so the measure proves nothing");
-                boolean pillars = ctx.computeOnClient(mc -> !mc.level.getBlockState(new net.minecraft.core.BlockPos(ax, SURFACE_Y, BASE_Z - 96)).isAir());
+                boolean pillars = false;
+                for (int i = 0; i < 40 && !pillars; i++) { // the far chunks can arrive after the platform is drawn
+                    ctx.waitTicks(10);
+                    pillars = ctx.computeOnClient(mc -> !mc.level.getBlockState(new net.minecraft.core.BlockPos(ax, SURFACE_Y, BASE_Z - 96)).isAir());
+                }
                 check(pillars, "the far pillar never reached the client, so the far camera would have nothing to draw");
                 ctx.runOnClient(mc -> {
                     Mod.set(CFG, "setSpeed", 100);
