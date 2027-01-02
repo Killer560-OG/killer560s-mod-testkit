@@ -162,12 +162,12 @@ public class FeatureCostBenchTest implements FabricClientGameTest {
                 // -PperfJfrOff: record the OFF configuration instead (what a switched-off mod still does).
                 boolean jfrOff = Boolean.getBoolean("testkit.perf.jfrOff");
                 int jfrTicks = Integer.getInteger("testkit.perf.jfrTicks", big);
-                String name = jfrOff ? "perf-off.jfr" : "perf-allon.jfr";
+                String jfr = jfrOff ? "perf-off.jfr" : "perf-allon.jfr";
                 ctx.runOnClient(mc -> PerfBench.apply(jfrOff ? off : on));
                 ctx.waitTicks(40);
                 ctx.runOnClient(mc -> dev.testkit.harness.BenchCamera.start(0f, 10f, PerfBench.PERIOD));
-                FpsBenchTest.jfrPhase(ctx, jfrTicks, PerfBench.outDir().resolve(name));
-                report.add("JFR (" + (jfrOff ? "OFF" : "ALL ON") + ", " + jfrTicks + " ticks): " + PerfBench.outDir().resolve(name));
+                FpsBenchTest.jfrPhase(ctx, jfrTicks, PerfBench.outDir().resolve(jfr));
+                report.add("JFR (" + (jfrOff ? "OFF" : "ALL ON") + ", " + jfrTicks + " ticks): " + PerfBench.outDir().resolve(jfr));
             }
 
             // ---- the bench must have measured something ----
