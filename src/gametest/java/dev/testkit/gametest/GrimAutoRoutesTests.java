@@ -1096,14 +1096,18 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-autoclear-keep-slot", c -> caseAutoClear(c, null, false, true));
             RoomPairs1222Cases.register(s); // two automations at once in a clear (1222-pairs-*)
             ArPlainHop1230Cases.register(s); // a path's short hops without sneak (62-argrim-1230-plainhop*)
+            F2Corrections1231Cases.register(s); // his 12-31 F2 corrections (62-argrim-1231-shorthop, -lateack)
             LateChest1229Cases.register(s); // a chest window 2.5 and 5 s late (62-argrim-1229-latechest*)
             TurnSneak1229Cases.register(s); // the aura turn and the route sneak go ahead (62-argrim-1229-turnsneak*)
+            TeleportFall0101Cases.register(s); // a small teleport up he falls back from (62-argrim-0101-tpfall*)
             MimicImpact1230Cases.register(s); // Kill Mimic's cast answered behind the warp (62-argrim-1230-mimicimpact*)
             SneakAhead1229Cases.register(s); // a stacked warp's sneak goes while its boom or breaker waits (62-argrim-1229-turnsneak-warp*)
             BackpackKit1230Cases.register(s); // a boom skipped for a Superboom in the backpack says so once
             AcWalkOut1230Cases.register(s); // Auto Clear walks out of a post before it plans again
             NoRotateLeft1231Cases.register(s); // the aura's No Rotate left on by an earlier case (62-argrim-1231-norotate-left*)
             LandTick1230Cases.register(s); // an await click and a cast in place on the landing's own tick (62-argrim-1230-landtick*)
+            HiddenChest1231Cases.register(s); // the body's look on a chest the server still hides (62-argrim-1231-hiddenchest*)
+            NightmareAura1231Cases.register(s); // his await-2 chest and essence at 150 ms (62-argrim-1231-nightmare*)
             PickupCrouch1230Cases.register(s); // a pickup await keeps the route sneak (62-argrim-1230-pickupcrouch*)
             BoomAnswer1230Cases.register(s); // a landing on a Superboom node taps on the answer's own look (62-argrim-1230-boomanswer*)
             s.test("62-argrim-1020-autoclearaura", GrimAutoRoutesTests::caseAutoClearAura); // mod ac-aura-memory-1020

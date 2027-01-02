@@ -3,6 +3,7 @@ package dev.testkit.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import dev.testkit.compat.McCompat;
 import dev.testkit.harness.ClientChain;
 import dev.testkit.harness.FixedWaits;
 import dev.testkit.harness.ModGate;
@@ -18,6 +19,7 @@ import net.minecraft.network.chat.Component;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -52,6 +54,12 @@ public class MixinClientGameTestRunner {
         Speed.begin(test.getClass().getSimpleName());
         try {
             original.call(test, context);
+            // Fabric's own check after this would end the client and every result with it.
+            if (!context.computeOnClient(mc -> McCompat.screen(mc) instanceof TitleScreen)) {
+                SuiteVerdict.fail(test.getClass().getSimpleName(),
+                        new AssertionError("the suite ended away from the title screen"));
+                testkit$toTitle(context);
+            }
         } catch (Throwable failure) {
             if (failure instanceof VirtualMachineError fatal) {
                 throw fatal;
@@ -61,33 +69,38 @@ public class MixinClientGameTestRunner {
             } else {
                 SuiteVerdict.fail(test.getClass().getSimpleName(), failure);
             }
-            // A scenario's own finally has usually disconnected already; this covers a test that threw without
-            // leaving its world.
-            boolean ownServer = context.computeOnClient(mc -> mc.getSingleplayerServer() != null);
-            context.runOnClient(mc -> {
-                if (ownServer) {
-                    // Only this call reaches the two-argument disconnect, which Fabric holds back until this task
-                    // has returned. disconnectWithProgressScreen waits for the integrated server inside the task,
-                    // and the run hangs.
-                    if (mc.level != null) {
-                        mc.level.disconnect(Component.literal("test failed"));
-                    }
-                    mc.disconnectWithSavingScreen();
-                } else if (mc.level != null) {
-                    mc.disconnectWithProgressScreen();
-                }
-            });
-            context.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null, 1200);
-            if (ownServer) {
-                // The server reads as gone before its thread has finished stopping.
-                context.waitTicks(60);
-            }
-            context.setScreen(TitleScreen::new);
-            context.waitTicks(10);
+            testkit$toTitle(context);
         } finally {
             Speed.end();
             ModGate.end();
         }
+    }
+
+    /** Leaves whatever world or screen a test left behind, the way a passing test does. */
+    @Unique
+    private static void testkit$toTitle(ClientGameTestContext context) {
+        // A scenario's own finally has usually disconnected already; this covers a test that did not leave its world.
+        boolean ownServer = context.computeOnClient(mc -> mc.getSingleplayerServer() != null);
+        context.runOnClient(mc -> {
+            if (ownServer) {
+                // Only this call reaches the two-argument disconnect, which Fabric holds back until this task
+                // has returned. disconnectWithProgressScreen waits for the integrated server inside the task,
+                // and the run hangs.
+                if (mc.level != null) {
+                    mc.level.disconnect(Component.literal("test failed"));
+                }
+                mc.disconnectWithSavingScreen();
+            } else if (mc.level != null) {
+                mc.disconnectWithProgressScreen();
+            }
+        });
+        context.waitFor(mc -> mc.level == null && mc.getSingleplayerServer() == null, 1200);
+        if (ownServer) {
+            // The server reads as gone before its thread has finished stopping.
+            context.waitTicks(60);
+        }
+        context.setScreen(TitleScreen::new);
+        context.waitTicks(10);
     }
 
     @Inject(method = "lambda$start$0", remap = false, at = @At("RETURN"))
