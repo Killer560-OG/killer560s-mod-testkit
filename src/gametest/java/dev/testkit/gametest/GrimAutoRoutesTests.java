@@ -284,6 +284,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             s.test("62-argrim-1223-trapclimb-same-click", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, true));
             s.test("62-argrim-1223-trapclimb-same-tp", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.TP, false, true));
             s.test("62-argrim-1223-trapclimb-same-again", c -> caseTrapGapWalk(c, null, true, true));
+            // tinyopt-1231: the next node at the bottom of a hole beside him, in no trap room: he walks into it.
+            s.test("62-argrim-1231-holedrop", c -> caseTrapGapWalk(c, null, false, false, true));
+            s.test("62-argrim-1231-holedrop-same-use", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.USE, false, false, true));
+            s.test("62-argrim-1231-holedrop-same-attack", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false, true));
+            s.test("62-argrim-1231-holedrop-same-swap", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.SWAP, false, false, true));
+            s.test("62-argrim-1231-holedrop-same-click", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, false, true));
+            s.test("62-argrim-1231-holedrop-same-tp", c -> caseTrapGapWalk(c, dev.testkit.gametest.SameTick.Act.TP, false, false, true));
+            s.test("62-argrim-1231-holedrop-rim", c -> {
+                holeRim = true;
+                try {
+                    caseTrapGapWalk(c, null, false, false, true);
+                } finally {
+                    holeRim = false;
+                }
+            });
+            s.test("62-argrim-1231-holedrop-same-again", c -> caseTrapGapWalk(c, null, true, false, true));
             s.test("62-argrim-1227-trappearl", c -> caseTrapRun(c, null, false, false));
             s.test("62-argrim-1227-trappearl-same-use", c -> caseTrapRun(c, dev.testkit.gametest.SameTick.Act.USE, false, false));
             s.test("62-argrim-1227-trappearl-same-attack", c -> caseTrapRun(c, dev.testkit.gametest.SameTick.Act.ATTACK, false, false));
@@ -3092,8 +3108,21 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
      * the align slides him under that floor and #2 never fires.
      */
     private static void caseTrapGapWalk(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean climb) {
+        caseTrapGapWalk(c, act, again, climb, false);
+    }
+
+    /** 62-argrim-1231-holedrop-rim: the walk starts at rest with his box on two of the hole's edges, where a teleport had left it for good. */
+    private static boolean holeRim;
+
+    /**
+     * {@code hole} (62-argrim-1231-holedrop*, mod tinyopt-1231, his Granite of 12-30): in no trap room, #2 lies at the bottom of a
+     * 1x1 hole beside him (#3 of {@code again} at the bottom of a second one beside #2). Auto Secret's own route tick must walk
+     * him into it; on the origin jar it warps, finds no way down and #2 never fires.
+     */
+    private static void caseTrapGapWalk(Session c, dev.testkit.gametest.SameTick.Act act, boolean again, boolean climb, boolean hole) {
         ClientGameTestContext ctx = c.ctx();
-        String label = (climb ? "trapclimb" : "trapgap") + (act == null ? "" : " " + act) + (again ? " again" : "");
+        String walked = hole ? "walk gap beside its hole" : "walk gap in a trap room";
+        String label = (climb ? "trapclimb" : hole ? "holedrop" : "trapgap") + (act == null ? "" : " " + act) + (again ? " again" : "");
         boolean tp = act == dev.testkit.gametest.SameTick.Act.TP;
         resetRoutes(ctx);
         arena(ctx, false);
@@ -3105,13 +3134,22 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             boolean ownClickFlags = act == dev.testkit.gametest.SameTick.Act.OPEN_CLICK && trapControl(c, act, "MultiActionsC");
             int flagsAfterCtl = c.scenario().flags().size();
             resetRoutes(ctx);
-            trapRoom(ctx, true);
+            trapRoom(ctx, !hole);
             JsonObject s0 = node("ROTATE", 6, 6, 90f, 0f);
             s0.addProperty("start", true);
             JsonObject n2 = node("ROTATE", 7, 6, 90f, 0f);
             n2.addProperty("x", tp ? 10.3 : 7.9); // the teleport row walks far enough (AP3 planner) for the accept to land in it
             JsonObject n3 = node("ROTATE", 9, 6, 90f, 0f);
             n3.addProperty("x", 9.3);
+            if (hole) {
+                holeUnder(ctx, 7, F - 6, F - 1);
+                holeUnder(ctx, 8, F - 12, F - 6);
+                setBlocks(ctx, Map.of(new int[]{8, F - 5, 6}, "minecraft:air")); // the way into it from the first one's bottom: two high
+                n2 = node("ROTATE", 7, 6, 90f, 0f);
+                n2.addProperty("y", (double) F - 6);
+                n3 = node("ROTATE", 8, 6, 90f, 0f);
+                n3.addProperty("y", (double) F - 12);
+            }
             if (climb) {
                 Map<int[], String> steps = new java.util.LinkedHashMap<>();
                 for (int[] b : new int[][]{{7, F, 6}, {8, F, 6}, {8, F + 1, 6}, {4, F + 2, 7}, {5, F + 2, 7}, {6, F + 2, 7},
@@ -3173,8 +3211,15 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 int nodeNo = k + 2;
                 check(waitFor(ctx, 60, () -> ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "awaitingWalk"))),
                         label + ": the route never stood waiting for a walk to #" + nodeNo);
-                boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "walkGapInTrapRoom"));
-                check(started, label + ": walkGapInTrapRoom did not start a walk onto #" + nodeNo);
+                if (holeRim) {
+                    tpRel(ctx, 7.185, 6.22, 0f, 0f);
+                    ctx.waitTicks(5);
+                    Vec3 rim = relPos(ctx);
+                    check(rim.y > F - 0.1 && Math.abs(rim.x - 7.185) < 0.02 && Math.abs(rim.z - 6.22) < 0.02, label + ": setup: he is not on the rim, at " + rim);
+                }
+                boolean started = hole ? secretStartsWalk(ctx)
+                        : ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(EXECUTOR, "walkGapInTrapRoom"));
+                check(started, label + ": no walk was started onto #" + nodeNo);
                 if (tp && k == 0) {
                     // a teleport accept in the walk's ticks: the server puts him back where he stands
                     session.hx().call("dungeon.tp", "x", (double) ctx.computeOnClient(mc -> mc.player.getX()), "y",
@@ -3186,6 +3231,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.note(label + ": #" + nodeNo + " fired " + fired + " at " + at);
                 check(fired, label + ": #" + nodeNo + " never fired after the walk onto it");
                 check(!climb || at.y > F + 0.9 + 2 * nodeNo - 2, label + ": #" + nodeNo + " fired from under its floor, at " + at);
+                check(!hole || at.y < F - 6 * k - 4.5, label + ": #" + nodeNo + " fired from up its hole, at " + at);
             }
             ctx.waitTicks(3);
             long to = System.nanoTime();
@@ -3222,7 +3268,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 mine |= ty.contains("use_item") || ty.contains("interact") || ty.contains("attack")
                         || ty.contains("set_carried_item") || ty.contains("container_click") || ty.contains("accept_teleport");
             }
-            String said = String.join(" | ", LogTap.since(mark).stream().filter(l -> l.contains("walk gap in a trap room")
+            String said = String.join(" | ", LogTap.since(mark).stream().filter(l -> l.contains(walked)
                     || l.contains("walk onto node #")).toList());
             c.note(label + ": gap walks " + gaps + ", walk packets on the wire " + walkPackets + ", server etherwarps " + warps
                     + ", wire ticks carrying a walk packet and his " + shared + ", " + said);
@@ -3234,8 +3280,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(now[0] - climbs0[0] >= goals && now[1] - climbs0[1] >= 3, label + ": he was not walked up the steps ("
                         + (now[0] - climbs0[0]) + " walks, " + (now[1] - climbs0[1]) + " jumps)");
             }
-            check(logHas(mark, "walk gap in a trap room"), label + ": no trap-room gap walk was logged");
-            check(!logHas(mark, "warping onto #"), label + ": a warp onto the node was started in a trap room");
+            check(logHas(mark, walked), label + ": no gap walk was logged");
+            check(!logHas(mark, "warping onto #"), label + ": a warp onto the node was started");
             check(walkPackets > 0, label + ": no walk packet on the wire in the gap walk's ticks");
             // his own right click holds nothing that warps (slot 7 is empty): no etherwarp may reach the server at all
             check(warps == 0, label + ": the server made " + warps + " etherwarp(s) in a trap room");
@@ -3261,8 +3307,51 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 c.server().command("kill @e[tag=sametick]");
             }
             trapRoom(ctx, false);
+            if (hole) {
+                ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autosecret.AutoSecretFeature", "target", null));
+            }
             resetRoutes(ctx);
         }
+    }
+
+    /** Auto Secret's route tick, as it runs while it plays a room's route, until the route walks (true) or a warp is started. */
+    private static boolean secretStartsWalk(ClientGameTestContext ctx) {
+        long mark = LogTap.mark();
+        ctx.runOnClient(mc -> dev.testkit.gametest.mod.Mod.setField("autosecret.AutoSecretFeature", "walkWarps", 0)); // as each new target does
+        for (int i = 0; i < 20; i++) {
+            ctx.runOnClient(mc -> {
+                dev.testkit.gametest.mod.Mod.setField("autosecret.AutoSecretFeature", "target", room);
+                try {
+                    java.lang.reflect.Method m = Class.forName("com.killer560.hub.autosecret.AutoSecretFeature").getDeclaredMethod("tickRoute");
+                    m.setAccessible(true);
+                    m.invoke(null);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("tickRoute: " + e, e);
+                }
+            });
+            if (ctx.computeOnClient(mc -> dev.testkit.gametest.mod.Mod.field(EXECUTOR, "walkAlignNode") != null)) {
+                return true;
+            }
+            if (logHas(mark, "warping onto #")) {
+                return false;
+            }
+            ctx.waitTicks(1);
+        }
+        return false;
+    }
+
+    /** A walled 1x1 hole at x, z 6 from {@code top} down to {@code bottom}, its floor under that. */
+    private static void holeUnder(ClientGameTestContext ctx, int x, int bottom, int top) {
+        Map<int[], String> blocks = new java.util.LinkedHashMap<>();
+        for (int y = bottom - 1; y <= top; y++) {
+            for (int[] b : new int[][]{{x - 1, 6}, {x + 1, 6}, {x, 5}, {x, 7}}) {
+                if (y < top || b[0] > x || b[1] != 6) {
+                    blocks.put(new int[]{b[0], y, b[1]}, "minecraft:stone");
+                }
+            }
+            blocks.put(new int[]{x, y, 6}, y < bottom ? "minecraft:stone" : "minecraft:air");
+        }
+        setBlocks(ctx, blocks);
     }
 
     /** A node of {@link #caseTrapGapWalk}'s climb: on the floating floor over z 7, its feet at {@code y}. */
