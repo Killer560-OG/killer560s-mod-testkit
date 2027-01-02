@@ -42,7 +42,7 @@ import java.util.UUID;
  *   <li><b>1121-sim-watcher-real</b> - sim-watcher-real-1121 (killer560, 2026-11-21: "look at how the sim watcher works as well
  *       it is nothing like the real watcher"). The camp with every mob killed as soon as it can die, checked on the server
  *       against the median of 136 real camps (ranges are their spread): the greeting "Ah, we meet again. As I foresaw...", the
- *       first wave's four trips leave inside the real ranges, "Let's see how you can handle this." at 300-315, the first
+ *       first wave's four trips leave inside the real ranges, "Let's see how you can handle this." at 300 or after the fourth skull, the first
  *       later trip 134-200 after it, every later trip has its summon line on its own tick (the last "That will be enough for
  *       now."), a kill line comes 4-30 ticks after a kill, the pass line 5-30 after the last kill and is the last line. The
  *       Watcher greets from the room's center 4-5 up, is within 3 blocks of each case (1.5-3 above the skull) when its skull
@@ -765,6 +765,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
         double[] prev = null;
         int prevTick = -1, lastTick = -1, sent = 0, killed = 0;
         String greetAt = "none", midAt = "none";
+        int moveAt = -1;
         boolean done = false;
         for (int t = 0; t < 3000 && !done; t++) {
             ctx.waitTicks(1);
@@ -790,6 +791,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
                 if (l.contains("[CHAT]") && i >= 0) {
                     lineTicks.add(new int[]{lastTick, lines.size()});
                     lines.add(l.substring(i + 20).trim());
+                    if (lines.get(lines.size() - 1).equals("Let's see how you can handle this.")) moveAt = lastTick;
                 }
             }
             mark = LogTap.mark();
@@ -801,7 +803,7 @@ public class SimBloodCampTests implements FabricClientGameTest {
             if (w != null) {
                 double dx = w[0] - c[0], dz = w[2] - c[2], dy = w[1] - c[1];
                 if (st[0] <= 5 && greetAt.equals("none")) greetAt = String.format(Locale.ROOT, "%.1f/%.1f", Math.hypot(dx, dz), dy);
-                if (st[0] >= 330 && midAt.equals("none")) midAt = String.format(Locale.ROOT, "%.1f/%.1f", Math.hypot(dx, dz), dy);
+                if (moveAt >= 0 && st[0] >= moveAt + 10 && midAt.equals("none")) midAt = String.format(Locale.ROOT, "%.1f/%.1f", Math.hypot(dx, dz), dy);
                 if (st[0] <= 5 && (Math.hypot(dx, dz) > 1 || dy < 2.5 || dy > 3.5)) problems.add("greeting: Watcher " + greetAt + " (horizontal/up) from the center, want <=1 and 2.5-3.5 up");
                 if (prev != null && st[0] > prevTick) {
                     double d = Math.sqrt(Math.pow(w[0] - prev[0], 2) + Math.pow(w[1] - prev[1], 2) + Math.pow(w[2] - prev[2], 2));
@@ -861,7 +863,9 @@ public class SimBloodCampTests implements FabricClientGameTest {
         }
         int move = -1;
         for (int[] lt : lineTicks) if (lines.get(lt[1]).equals("Let's see how you can handle this.")) move = lt[0];
-        if (move < 300 || move > 316) problems.add("'Let's see how you can handle this.' at " + move + ", want 300-316");
+        // The real F7 line follows the fourth skull (alpha camps: 4th at 292, line at 332); early ones leave it near 307.
+        int latest = Math.max(316, (tripStarts.size() > 3 ? tripStarts.get(3) : 0) + 45);
+        if (move < 300 || move > latest) problems.add("'Let's see how you can handle this.' at " + move + ", want 300-" + latest);
         if (tripStarts.size() == 15 && move > 0) {
             int gap = tripStarts.get(4) - move;
             if (gap < 134 || gap > 200) problems.add("first later trip " + gap + " after the move line, real 134-200");
