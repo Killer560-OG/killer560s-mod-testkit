@@ -2531,6 +2531,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                         run[0], run[1], (withRay != null && run[0] == withRay[0] && run[1] == withRay[1]) ? " (ray)" : " (no ray)");
                 ctx.runOnClient(mc -> ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", false));
                 stopRoute(ctx);
+                forgetRunMemory(ctx); // else the booms behind #11 are passed over and #14 warps him off it
                 ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(3));
                 long m = LogTap.mark();
                 double fx = 28.5 + run[0];
@@ -2934,6 +2935,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", false);
                 });
                 ctx.waitTicks(3);
+                forgetRunMemory(ctx);
                 // The mimic back in its chest, and Secret Aura's memory of the room cleared, as a rebuild would.
                 setBlocks(ctx, Map.of(new int[]{mx, 70, mz}, Blocks.TRAPPED_CHEST.defaultBlockState()));
                 BlockPos chest = realNow(ctx, mx, 70, mz);
@@ -3087,6 +3089,7 @@ public class SimAutoRoutesTests implements FabricClientGameTest {
                     ModUnderTest.set(ModUnderTest.config(AR_CONFIG), "setEnabled", false);
                 });
                 ctx.waitTicks(3);
+                forgetRunMemory(ctx);
                 tpRelY(ctx, his[0].x, 69.0, his[0].z, 0f, 0f);
                 ctx.waitTicks(20);
                 ctx.runOnClient(mc -> {

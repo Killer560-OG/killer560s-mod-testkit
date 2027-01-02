@@ -3044,6 +3044,14 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 check(waiting, label + ": the route never stood waiting for a walk to #" + nodeNo);
                 boolean started = ctx.computeOnClient(mc -> (Boolean) ModUnderTest.staticCall(FEATURE, "warpOntoWalkNode"));
                 check(started, label + ": warpOntoWalkNode did not start a warp onto #" + nodeNo);
+                // His teleport accept is this row's action: the server has to move him while the trip runs.
+                for (int t = 0; act == dev.testkit.gametest.SameTick.Act.TP && t < 12 && !logHas(mark, "Node #" + nodeNo
+                        + " ROTATE"); t++) {
+                    if (t % 3 == 0) {
+                        c.server().command(SameTickActs.TP_HERE);
+                    }
+                    ctx.waitTick();
+                }
                 boolean fired = waitFor(ctx, 120, () -> logHas(mark, "Node #" + nodeNo + " ROTATE"));
                 c.note(label + ": #" + nodeNo + " fired " + fired + ", landed " + waitLanded(ctx, goals[k][0], goals[k][1], 0));
                 // His own use (an item of his in hand) or swaps can move or hold the hand; those rows judge the wire.
@@ -21736,7 +21744,12 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             long m = LogTap.mark();
             startSampling(ctx);
-            writeRoute(ctx, List.of(ew(24, 10, 24, 22, true)));
+            // Held by a delay: the warp would otherwise be sent and landed before the tp gets to him.
+            JsonObject held = ew(24, 10, 24, 22, true);
+            held.addProperty("awaitEnabled", true);
+            held.addProperty("await", "DELAY");
+            held.addProperty("amount", 600);
+            writeRoute(ctx, List.of(held));
             tpRel(ctx, 6.5, 20.5, 0f, 0f);
             int seen = c.scenario().flags().size();
             for (int i = 0; i < 50; i++) {
