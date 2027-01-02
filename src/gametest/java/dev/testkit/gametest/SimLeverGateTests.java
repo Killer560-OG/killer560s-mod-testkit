@@ -540,7 +540,7 @@ public class SimLeverGateTests implements FabricClientGameTest {
      * Puts him on the standable spot nearest the lever (eye within 4.45 of its block's box, solid underfoot, room for both
      * halves of him), found on the server, facing the lever. Returns the eye distance.
      */
-    private static double standInReach(ClientGameTestContext ctx, BlockPos lever) {
+    static double standInReach(ClientGameTestContext ctx, BlockPos lever) {
         BlockPos spot = onServer(ctx, (level, sp) -> {
             BlockPos best = null;
             double bestD = 99;
@@ -672,8 +672,13 @@ public class SimLeverGateTests implements FabricClientGameTest {
         return p;
     }
 
-    private static String blockName(ClientGameTestContext ctx, BlockPos p) {
+    static String blockName(ClientGameTestContext ctx, BlockPos p) {
         return onServer(ctx, (level, sp) -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).getPath());
+    }
+
+    /** For cases in other files that build their own room. */
+    static void takePlayer(ClientGameTestContext ctx) {
+        playerId = ctx.computeOnClient(mc -> mc.player.getUUID());
     }
 
     private static void tp(ClientGameTestContext ctx, double x, double y, double z, float yaw, float pitch) {
@@ -695,7 +700,7 @@ public class SimLeverGateTests implements FabricClientGameTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T> T onServer(ClientGameTestContext ctx, BiFunction<ServerLevel, ServerPlayer, T> f) {
+    static <T> T onServer(ClientGameTestContext ctx, BiFunction<ServerLevel, ServerPlayer, T> f) {
         AtomicReference<Object[]> box = new AtomicReference<>();
         ctx.runOnClient(mc -> {
             var server = mc.getSingleplayerServer();
@@ -715,7 +720,7 @@ public class SimLeverGateTests implements FabricClientGameTest {
         return (T) box.get()[0];
     }
 
-    private static void teardown(ClientGameTestContext ctx) {
+    static void teardown(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             try {
                 ModUnderTest.staticCall(SIM_STATE, "leave", new Class<?>[]{}, new Object[]{});
