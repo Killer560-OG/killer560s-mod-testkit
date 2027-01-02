@@ -87,7 +87,13 @@ final class StreamSafeCardCases {
             press(c, ALL);
             rows = rows(c);
             c.check(rows.get(ALL) && !rows.get(ONLY) && rows.size() == 2, "All Features on: " + rows);
+            // All Features only overrides Only Certain, which comes back when All goes off.
             press(c, ALL);
+            rows = rows(c);
+            c.check(!rows.get(ALL) && rows.get(ONLY) && rows.get("Funny Map") && rows.get("HUD Elements"),
+                    "All Features off: " + rows);
+            c.check(drawsMap(c), "Only Certain is back on but a ticked Funny Map is not Stream Safe");
+            press(c, ONLY);
             c.check(!drawsMap(c), "a tick acts with both switches off");
             press(c, ONLY);
             rows = rows(c);
