@@ -175,7 +175,11 @@ final class HoverText0101Cases {
                 McCompat.setScreen(mc, d.screen);
                 Mod.call(d.screen, "openFeature", row.leaf());
                 R.setStatic(d.screenCls, "scrollOffset", offset);
-                R.call0(d.screen, "rebuild");
+                try {
+                    R.call0(d.screen, "rebuild");
+                } catch (Throwable t) {
+                    throw new AssertionError(t);
+                }
                 AbstractWidget pane = (AbstractWidget) R.get(d.screen, "contentPane");
                 for (Object o : (java.util.Collection<?>) R.get(pane, "children")) {
                     AbstractWidget w = (AbstractWidget) o;
