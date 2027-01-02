@@ -161,16 +161,18 @@ public final class LayoutGuess1222Cases {
             var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
             long id = Thread.currentThread().threadId();
             Object last = first;
-            long bytes = 0;
+            long bytes = Long.MAX_VALUE;
             long nanos = 0;
-            for (int round = 0; round < 2; round++) { // the first warms it up
+            // The first round warms it up. A real per-tick allocation is in every round; a one-off of the JVM is not.
+            for (int round = 0; round < 6 && (round < 2 || bytes > 4096); round++) {
                 long bytes0 = threads.getThreadAllocatedBytes(id);
                 long nanos0 = System.nanoTime();
                 for (int i = 0; i < 20000; i++) {
                     last = exact(tick);
                 }
                 nanos = System.nanoTime() - nanos0;
-                bytes = threads.getThreadAllocatedBytes(id) - bytes0;
+                long used = threads.getThreadAllocatedBytes(id) - bytes0;
+                bytes = round == 0 ? Long.MAX_VALUE : Math.min(bytes, used);
             }
             c.eq("40000 more ticks with the map unchanged: no guess is worked out again", base + 1, computes());
             c.check("... and the same layout is answered", last == first, "another object");

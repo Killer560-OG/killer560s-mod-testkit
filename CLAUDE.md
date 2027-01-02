@@ -32,7 +32,7 @@ below. Read the one for your job, and grep them for the case, class or error tex
 - [docs/minecraft-263.md](docs/minecraft-263.md): what 26.3 moved, what changed in GrimAC, how to run a set on the old
   Grim. [docs/minecraft-262.md](docs/minecraft-262.md): the 26.2 notes.
 - [docs/fps-bench.md](docs/fps-bench.md), only when named: `perf/FpsBenchTest` (95-fps-bench, ~10 min),
-  `perf/HubPerfBenchTest` (~18 min), the per-feature cost ranking `95-perf-features` (~45 min) and the regression gate
+  `perf/HubPerfBenchTest` (~18 min), the per-feature cost ranking `95-perf-features` with `95-perf-alone-a..h` (about an hour together) and the regression gate
   `95-perf-gate` (~5 min, baseline `perf/perf-baseline.properties`).
 
 A new lesson goes in the file for its topic; only a live rule comes here.
