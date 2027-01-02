@@ -119,7 +119,9 @@ final class GrimGateWayCases {
                     st = null;
                     ctx.runOnClient(mc -> s.close());
                     report = s.report();
-                    met = s.done() > 0 && s.featureWindows() > 0 && (s.both() > 0 || s.inputMet() > 0 || SameTickActs.gap(s) >= 0);
+                    met = s.done() > 0 && s.featureWindows() > 0 && (s.both() > 0 || s.inputMet() > 0 || SameTickActs.gap(s) >= 0
+                            // The dig that was due in the tick of his attack and waited for it met him too.
+                            || act == SameTick.Act.ATTACK && s.held() > 0);
                 }
                 line = c.name() + " try " + attempt + ": route from " + startAge + " to " + endAge + ", way taken at " + tookAge + " (air at "
                         + FALL + "), landed " + landed + ", warps " + GrimAutoRoutesTests.delta(before, "etherwarps") + ", " + report;

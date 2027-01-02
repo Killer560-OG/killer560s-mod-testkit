@@ -17,7 +17,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 /**
  * Routes through rooms whose lever drops a gate in the next warps' way: in Bridges and Logs the way past the gate is
- * quicker than standing in front of it, in Grass Ruin the saved warps are and stay the choice.
+ * quicker than standing in front of it, in Grass Ruin the saved warps are and stay the choice. In Pressure Plates the
+ * warp follows a chest click: the breaker use that pairs the click must not queue behind the chest's held close.
  */
 public class SimLeverGateWays1231Tests implements FabricClientGameTest {
 
@@ -27,6 +28,7 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
     private static final int RUNS = 3;
     /** Here the way round the wall, planned as the room is entered, beats digging past the gate. */
     private static final String NO_DIG = "Grass Ruin";
+    private static final String PAIRED = "Pressure Plates";
     /** The most ticks the middle one of the runs may take. */
     private static final Map<String, Integer> MOST = new LinkedHashMap<>();
 
@@ -34,6 +36,7 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
         MOST.put("Bridges", 46);
         MOST.put("Logs", 20);
         MOST.put(NO_DIG, 37);
+        MOST.put(PAIRED, 72);
     }
 
     @Override
@@ -160,7 +163,7 @@ public class SimLeverGateWays1231Tests implements FabricClientGameTest {
             if (ticks.isEmpty() || ticks.get(ticks.size() / 2) > most) {
                 failures.add("ticks " + ticks + ", want the middle at most " + most);
             }
-        } else if (ticks.isEmpty() || ticks.get(ticks.size() / 2) > most || taken < ticks.size()) {
+        } else if (ticks.isEmpty() || ticks.get(ticks.size() / 2) > most || taken < ticks.size() && !room.equals(PAIRED)) {
             failures.add("ticks " + ticks + ", want the middle at most " + most + "; a way past the gate taken in " + taken + " run(s)");
         }
     }
