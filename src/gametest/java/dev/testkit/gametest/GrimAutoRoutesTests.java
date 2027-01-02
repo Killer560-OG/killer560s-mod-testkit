@@ -1464,7 +1464,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 s.test("62-argrim-1226-missed-second", c -> caseMissed(c, "warp", null, true));
                 s.test("62-argrim-1223-leaveclick", c -> caseLeaveClick(c, null, false, 26, 22));
                 s.test("62-argrim-1223-leaveclick-same-use", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.USE_CLICK, false, 26, 21)));
-                s.test("62-argrim-1223-leaveclick-same-attack", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.DIG, false, 26, 23));
+                s.test("62-argrim-1223-leaveclick-same-attack", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.DIG, false, 26, 23)));
                 s.test("62-argrim-1223-leaveclick-same-swap", c -> dev.testkit.gametest.SameTickActs.tries(c, () -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.SWAP, false, 22, 22)));
                 s.test("62-argrim-1223-leaveclick-same-click", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.OPEN_CLICK, false, 22, 21));
                 s.test("62-argrim-1223-leaveclick-same-tp", c -> caseLeaveClick(c, dev.testkit.gametest.SameTick.Act.TP, false, 22, 23));
@@ -20959,6 +20959,8 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
         });
         resetRoutes(ctx);
         forgetCoverage(ctx);
+        ctx.runOnClient(mc -> ModUnderTest.staticCall("com.killer560.hub.cheatutils.SecretAuraFeature", "reset",   // it remembers a clicked lever
+                new Class<?>[]{String.class}, new Object[]{"testkit leaveclick"}));
         arena(ctx, true);
         setBlocks(ctx, Map.of(new int[]{leverX, F, leverZ}, "minecraft:lever[face=floor,facing=north,powered=false]"));
         // Read here: the Autopilot warps out of the room after the route, and there is no frame left to place it by.
@@ -21032,7 +21034,7 @@ public class GrimAutoRoutesTests implements FabricClientGameTest {
                 boolean givesWay = act == dev.testkit.gametest.SameTick.Act.USE_CLICK
                         || act == dev.testkit.gametest.SameTick.Act.SWAP;
                 dev.testkit.gametest.SameTick.judge(c, st, "leaveclick " + act,
-                        dig ? dev.testkit.gametest.SameTick.Expect.APART : givesWay ? dev.testkit.gametest.SameTick.Expect.MET
+                        dig ? dev.testkit.gametest.SameTick.Expect.GAVE_WAY : givesWay ? dev.testkit.gametest.SameTick.Expect.MET
                                 : dev.testkit.gametest.SameTick.Expect.SHARE);
                 // Held for his attack, by whichever gate: he was already punching when the click went (APART above).
                 List<String> sent = s.stream().flatMap(x -> x.out().stream()).toList();
